@@ -1,3 +1,5 @@
+import { wash } from "./brush";
+import lake from "./lake.png";
 import plate from "./atelier.png";
 type Brush = CanvasRenderingContext2D;
 export type Paint = (progress: number) => void;
@@ -8,9 +10,75 @@ function surface(w: number, h: number) {
   return c.getContext("2d")!;
 }
 const clamp = (n: number) => Math.max(0, Math.min(n, 1));
-function ease(p: number, start: number, end: number) {
-  const u = clamp((p - start) / (end - start));
-  return u * u * (3 - 2 * u);
+function prepareLake(image: HTMLImageElement) {
+  const mist = wash(image.width, image.height, 4);
+  // Follow the two ridgelines, distant orchard, shore, then the reeds.
+  mist.stroke(
+    0,
+    0.047,
+    [0, 412, 48],
+    [176, 376, 81],
+    [330, 451, 65],
+    [588, 408, 108],
+    [850, 478, 88],
+    [1240, 357, 73],
+    [1540, 426, 91],
+    [1780, 391, 52],
+  );
+  mist.stroke(
+    0.024,
+    0.074,
+    [1780, 501, 44],
+    [1450, 487, 99],
+    [1260, 494, 74],
+    [931, 531, 106],
+    [584, 501, 64],
+    [337, 497, 107],
+    [12, 551, 81],
+  );
+  mist.stroke(
+    0.06,
+    0.105,
+    [0, 590, 47],
+    [390, 594, 62],
+    [974, 615, 27],
+    [1392, 599, 55],
+    [1780, 602, 42],
+  );
+  mist.stroke(
+    0.078,
+    0.125,
+    [1780, 780, 92],
+    [1585, 699, 112],
+    [1120, 659, 70],
+    [617, 715, 86],
+    [245, 695, 88],
+    [2, 839, 148],
+  );
+  mist.stroke(
+    0.03,
+    0.11,
+    [0, 242, 158],
+    [573, 188, 216],
+    [927, 268, 178],
+    [1512, 153, 217],
+    [1774, 202, 163],
+  );
+  mist.stroke(
+    0.1,
+    0.15,
+    [0, 826, 119],
+    [520, 805, 93],
+    [1176, 832, 91],
+    [1762, 865, 130],
+  );
+  mist.finish(0.198);
+  return (ctx: Brush, p: number) => {
+    ctx.clearRect(0, 0, image.width, image.height);
+    if (p === 0) return;
+    ctx.drawImage(image, 0, 0);
+    if (p < 0.198) mist.apply(ctx, p);
+  };
 }
 
 // Find arrival times by travelling along the ink rather than sweeping the
@@ -40,19 +108,75 @@ function growthMap(tree: Brush) {
         }
     }
   }
-  const mask = mini.createImageData(n, n);
+  const wood = wash(1024, 1024, 4);
+  // The large brush twists with the trunk. Thin twigs instead use the
+  // ink-distance graph above, so a wash cannot jump to a nearby branch.
+  wood.stroke(
+    0.113,
+    0.154,
+    [8, 994, 20],
+    [164, 946, 91],
+    [321, 962, 58],
+    [518, 987, 20],
+  );
+  wood.stroke(
+    0.133,
+    0.242,
+    [182, 998, 91],
+    [219, 824, 124],
+    [187, 745, 96],
+    [92, 669, 83],
+    [136, 558, 92],
+    [262, 478, 76],
+    [368, 399, 55],
+  );
+  wood.stroke(
+    0.224,
+    0.307,
+    [314, 427, 29],
+    [275, 345, 42],
+    [334, 274, 27],
+    [334, 209, 19],
+    [232, 171, 9],
+    [188, 114, 6],
+  );
+  wood.stroke(
+    0.256,
+    0.347,
+    [319, 301, 18],
+    [384, 222, 22],
+    [460, 149, 14],
+    [539, 122, 11],
+    [665, 162, 6],
+    [856, 65, 3],
+  );
+  wood.stroke(
+    0.212,
+    0.302,
+    [197, 558, 32],
+    [327, 509, 23],
+    [465, 483, 9],
+    [612, 541, 4],
+  );
+  wood.stroke(
+    0.238,
+    0.326,
+    [350, 410, 46],
+    [406, 340, 31],
+    [519, 332, 15],
+    [591, 277, 10],
+    [727, 246, 5],
+    [894, 185, 2],
+  );
+  for (let i = 0; i < time.length; i++) {
+    const ink = 0.124 + 0.276 * clamp(time[i] / 1330);
+    wood.time[i] = Math.min(wood.time[i], ink);
+  }
+  // Preserve the registration time for the original flower locations.
+  wood.finish(0.425);
   return {
+    wood,
     arrival: (x: number, y: number) => time[(y >> 2) * n + (x >> 2)] / 1600,
-    reveal(c: Brush, p: number) {
-      const edge = p * 1650;
-      for (let i = 0; i < time.length; i++)
-        mask.data[i * 4 + 3] = 255 * clamp((edge - time[i]) / 50);
-      mini.putImageData(mask, 0, 0);
-      c.save();
-      c.globalCompositeOperation = "destination-in";
-      c.drawImage(mini.canvas, 0, 0, 1024, 1024);
-      c.restore();
-    },
   };
 }
 
@@ -135,47 +259,80 @@ function prepareTree(sheet: HTMLCanvasElement) {
   tree.drawImage(sheet, 0, 0);
   const map = growthMap(tree);
   const flowers = blooms.map((_, i) => sprig(sheet, i));
+  const finalFlowers: ((ctx: Brush) => void)[] = [];
+  const petals = surface(1024, 1104);
+  const bloom = wash(1024, 1104, 3);
+  for (let i = 0; i < tips.length; i++) {
+    const [x, y] = tips[i];
+    const dist = map.arrival(x, y);
+    if (dist > 1) continue;
+    const start = 0.345 + dist * 0.089 + ((i * 37) % 19) * 0.004;
+    const scale = 0.21 + ((i * 23) % 17) * 0.011;
+    const flower = flowers[i % 3];
+    // Use the same registered scale, angle and attachment as the original.
+    function layFlower(c: Brush) {
+      c.save();
+      c.translate(x, y);
+      c.scale(i % 4 === 0 ? -1 : 1, 1);
+      c.rotate(((((i * 47) % 115) - 75) * Math.PI) / 180);
+      c.scale(scale, scale);
+      c.drawImage(flower, -flower.width * 0.13, -flower.height * 0.91);
+      const pose = c.getTransform();
+      c.restore();
+      return pose;
+    }
+    finalFlowers.push(layFlower);
+    petals.save();
+    petals.translate(0, 80);
+    const pose = layFlower(petals);
+    const dab = (u: number, v: number, r: number): [number, number, number] => {
+      const pt = pose.transformPoint({
+        x: u * flower.width,
+        y: v * flower.height,
+      });
+      return [pt.x, pt.y, r * scale];
+    };
+    bloom.stroke(
+      start,
+      start + 0.031,
+      dab(0, 0, 12),
+      dab(0.21, -0.29, 72),
+      dab(0.46, -0.62, 74),
+      dab(0.74, -0.71, 17),
+    );
+    bloom.stroke(
+      start + 0.013,
+      start + 0.044,
+      dab(0.15, -0.48, 33),
+      dab(0.52, -0.21, 65),
+      dab(0.69, -0.37, 21),
+    );
+    petals.restore();
+  }
+  bloom.finish(0.565);
+  const bloomsPass = surface(1024, 1104);
   return (ctx: Brush, p: number) => {
     ctx.clearRect(0, -80, 1024, 1104);
-    if (!p) return;
+    if (p <= 0.113) return;
     ctx.drawImage(tree.canvas, 0, 0);
-    if (p < 0.64) map.reveal(ctx, p / 0.64);
-    for (let i = 0; i < tips.length; i++) {
-      const [x, y] = tips[i];
-      const begin =
-        Math.max(0.27, map.arrival(x, y) * 0.64) +
-        0.025 +
-        ((i * 37) % 19) / 100;
-      const amount = ease(p, begin, begin + 0.155);
-      if (!amount) continue;
-      const scale = (0.21 + ((i * 23) % 17) * 0.011) * amount;
-      const flower = flowers[i % 3];
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(i % 4 === 0 ? -1 : 1, 1);
-      ctx.rotate(
-        ((((i * 47) % 115) - 75) * Math.PI) / 180 + (1 - amount) * 0.33,
-      );
-      ctx.scale(scale, scale * (0.45 + 0.55 * amount));
-      ctx.drawImage(flower, -flower.width * 0.13, -flower.height * 0.91);
-      ctx.restore();
+    if (p < 0.425) map.wood.apply(ctx, p);
+    if (p < 0.995)
+      map.wood.tone(ctx, 0.113 + clamp((p - 0.844) / 0.151) * 0.312);
+    if (p <= 0.345) return;
+    // Compositing the sprigs directly avoids an extra round of alpha rounding
+    // at the intersections of semi-transparent petals and fine twigs.
+    if (p >= 0.995) {
+      for (const lay of finalFlowers) lay(ctx);
+      return;
     }
+    bloomsPass.clearRect(0, 0, 1024, 1104);
+    bloomsPass.drawImage(petals.canvas, 0, 0);
+    if (p < 0.565) bloom.apply(bloomsPass, p);
+    bloom.tone(bloomsPass, 0.345 + clamp((p - 0.85) / 0.145) * 0.22);
+    ctx.drawImage(bloomsPass.canvas, 0, -80);
   };
 }
 
-// Curved boundaries follow the actual eaves and lintels on the plate.
-// Each story is exposed from the sill up, then from ridge to eave tips.
-const seams = [
-  "M820 801H1536",
-  "M820 727L1020 719 1287 706 1378 724H1536",
-  "M820 632L1020 625 1110 609 1282 581 1376 640H1536",
-  "M820 508L864 520Q944 553 1100 509Q1280 493 1327 454Q1400 548 1536 552",
-  "M820 464L1044 475 1252 427 1330 483H1536",
-  "M820 377L913 379Q980 408 1140 353Q1244 341 1303 292Q1381 393 1536 397",
-  "M820 340L1082 352 1233 286 1324 354H1536",
-  "M820 239L962 239Q1034 259 1161 174L1198 163 1275 131 1536 148",
-  "M820 -1H1536",
-];
 function prepareTower(sheet: HTMLCanvasElement) {
   const base = surface(700, 805);
   base.translate(-836, 0);
@@ -185,54 +342,172 @@ function prepareTower(sheet: HTMLCanvasElement) {
     ),
   );
   base.drawImage(sheet, 0, 0);
-  const levels = seams.map((d) => new Path2D(d + "V-5H820Z"));
-  const starts = [0.19, 0.29, 0.38, 0.47, 0.56, 0.64, 0.72, 0.83];
+  const ink = wash(700, 805, 2);
+  // Coordinates below are relative to the original illustration sheet.
+  function line(
+    start: number,
+    end: number,
+    ...points: [number, number, number][]
+  ) {
+    ink.stroke(
+      start,
+      end,
+      ...points.map(([x, y, r]): [number, number, number] => [x - 836, y, r]),
+    );
+  }
+  line(
+    0.51,
+    0.553,
+    [844, 769, 18],
+    [958, 734, 59],
+    [1134, 754, 49],
+    [1293, 729, 57],
+    [1473, 771, 24],
+  );
+  // Uprights, lattices, shadow under the beams and turned railings.
+  function story(
+    at: number,
+    left: number,
+    right: number,
+    floor: number,
+    height: number,
+  ) {
+    for (let j = 0; j < 7; j++) {
+      const u = j / 6,
+        x = left + (right - left) * u,
+        y = floor - 14 * Math.sin(u * 3.5);
+      line(
+        at + j * 0.002,
+        at + j * 0.002 + 0.012,
+        [x, y, 9],
+        [x - 2, y - height * 0.54, 13],
+        [x, y - height, 7],
+      );
+    }
+    line(
+      at + 0.018,
+      at + 0.033,
+      [left, floor - height * 0.42, 21],
+      [(left + right) / 2, floor - height * 0.58, height * 0.66],
+      [right, floor - height * 0.46, height * 0.49],
+    );
+    line(
+      at + 0.025,
+      at + 0.038,
+      [right + 23, floor, 8],
+      [right - 58, floor - 17, 18],
+      [left - 18, floor, 8],
+    );
+  }
+  story(0.542, 1029, 1364, 719, 108);
+  // Each roof is swept in two directions from its ridge. A second, narrower
+  // return stroke picks up the curved soffit and the finials at the ends.
+  line(
+    0.575,
+    0.604,
+    [1328, 459, 13],
+    [1281, 505, 46],
+    [1172, 539, 55],
+    [1043, 562, 47],
+    [916, 553, 35],
+    [863, 548, 11],
+  );
+  line(
+    0.59,
+    0.618,
+    [1329, 467, 19],
+    [1360, 535, 50],
+    [1435, 573, 41],
+    [1503, 561, 12],
+  );
+  line(
+    0.601,
+    0.626,
+    [882, 570, 12],
+    [1048, 592, 39],
+    [1270, 549, 46],
+    [1366, 594, 42],
+    [1480, 598, 16],
+  );
+  story(0.62, 1061, 1333, 498, 62);
+  line(
+    0.655,
+    0.686,
+    [1303, 303, 17],
+    [1247, 347, 46],
+    [1146, 382, 47],
+    [1028, 407, 41],
+    [903, 406, 16],
+  );
+  line(
+    0.668,
+    0.698,
+    [1305, 307, 12],
+    [1355, 381, 47],
+    [1417, 425, 34],
+    [1463, 427, 10],
+  );
+  line(
+    0.682,
+    0.706,
+    [921, 429, 14],
+    [1075, 443, 35],
+    [1252, 397, 41],
+    [1330, 439, 39],
+    [1443, 454, 14],
+  );
+  story(0.699, 1087, 1307, 347, 62);
+  line(
+    0.737,
+    0.773,
+    [1287, 153, 14],
+    [1231, 198, 44],
+    [1161, 231, 55],
+    [1039, 263, 39],
+    [946, 267, 13],
+  );
+  line(
+    0.75,
+    0.782,
+    [1287, 158, 16],
+    [1328, 230, 41],
+    [1390, 285, 39],
+    [1440, 300, 12],
+  );
+  line(
+    0.768,
+    0.802,
+    [965, 283, 16],
+    [1088, 305, 44],
+    [1243, 253, 48],
+    [1312, 302, 46],
+    [1410, 318, 15],
+  );
+  line(
+    0.79,
+    0.844,
+    [1183, 191, 28],
+    [1181, 142, 19],
+    [1184, 80, 21],
+    [1184, 28, 18],
+    [1184, 1, 3],
+  );
+  ink.finish(0.874);
   return (ctx: Brush, p: number) => {
     ctx.clearRect(0, 0, 700, 805);
-    if (p < starts[0]) return;
-    ctx.save();
-    ctx.translate(-836, 0);
-    // The uncut underlay prevents hairline seams between completed layers.
-    let layer = starts.filter((begin) => p >= begin).length - 1;
-    if (p >= 0.98) layer = 8;
-    function reveal(i: number, amount: number) {
-      ctx.save();
-      ctx.clip(levels[i]);
-      if (i < 8) {
-        const band = new Path2D(levels[i]);
-        band.addPath(levels[i + 1]);
-        ctx.clip(band, "evenodd");
-        const roof = [2, 4, 6].includes(i);
-        const bottom = [801, 727, 640, 520, 483, 397, 354, 240][i];
-        const height = [105, 156, 195, 103, 200, 122, 232, 241][i];
-        ctx.beginPath();
-        if (roof) {
-          const ridge = [0, 0, 1325, 0, 1303, 0, 1284][i];
-          ctx.rect(ridge - 500 * amount, 0, 900 * amount, 810);
-        } else ctx.rect(820, bottom - height * amount, 716, height * amount);
-        ctx.clip();
-      }
-      ctx.drawImage(base.canvas, 836, 0);
-      ctx.restore();
-    }
-    if (layer > 0) {
-      ctx.save();
-      const lower = new Path2D("M820 -5H1536V810H820Z");
-      lower.addPath(levels[layer]);
-      ctx.clip(lower, "evenodd");
-      ctx.drawImage(base.canvas, 836, 0);
-      ctx.restore();
-    }
-    if (layer < 8)
-      reveal(layer, ease(p, starts[layer], starts[layer + 1] ?? 0.98));
-    ctx.restore();
+    if (p <= 0.51) return;
+    ctx.drawImage(base.canvas, 0, 0);
+    if (p < 0.874) ink.apply(ctx, p);
+    if (p < 1) ink.tone(ctx, 0.51 + clamp((p - 0.866) / 0.134) * 0.364);
   };
 }
 
 async function prepare() {
   const image = new Image();
   image.src = plate;
-  await image.decode();
+  const water = new Image();
+  water.src = lake;
+  await Promise.all([image.decode(), water.decode()]);
   const c = surface(image.width, image.height);
   c.drawImage(image, 0, 0);
   const rgba = c.getImageData(0, 0, image.width, image.height);
@@ -247,6 +522,7 @@ async function prepare() {
   }
   c.putImageData(rgba, 0, 0);
   return {
+    lake: prepareLake(water),
     tree: prepareTree(c.canvas),
     tower: prepareTower(c.canvas),
     sheet: c.canvas,

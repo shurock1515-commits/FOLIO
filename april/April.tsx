@@ -10,6 +10,9 @@ export const April = memo(function April({
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = root.current!;
+    const lake = node
+      .querySelector<HTMLCanvasElement>(".lake")!
+      .getContext("2d")!;
     const tree = node
       .querySelector<HTMLCanvasElement>(".sakura")!
       .getContext("2d")!;
@@ -31,9 +34,15 @@ export const April = memo(function April({
           if (i % 2) c.drawImage(art.sheet, 1432, 923, 70, 70, 0, 0, 70, 70);
           else c.drawImage(art.sheet, 1440, 839, 70, 70, 0, 0, 70, 70);
         });
+      let last = -1;
       timeline.current = (p) => {
-        art.tree(tree, p);
-        art.tower(tower, p);
+        // Completed static washes need no work during the following strokes.
+        if (last === p) return;
+        if (last < 0.2 || p < 0.2) art.lake(lake, p);
+        if (last < 0.566 || p < 0.566 || last > 0.844 || p > 0.844)
+          art.tree(tree, p);
+        if (last < 0 || last > 0.51 || p > 0.51) art.tower(tower, p);
+        last = p;
       };
       timeline.current(progress);
     });
@@ -44,7 +53,7 @@ export const April = memo(function April({
   }, [timeline]);
   return (
     <div className="april" ref={root}>
-      <div className="lake" />
+      <canvas className="lake" width={1774} height={887} />
       <canvas className="pagoda" width={700} height={805} />
       <canvas className="sakura" width={1024} height={1104} />
       {Array.from({ length: 22 }, (_, i) => {
