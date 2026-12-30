@@ -9,6 +9,7 @@ self.addEventListener("install", (e) =>
           ...bundles,
           "/",
           "/grain.svg",
+          "/folio-mincho.woff2",
           "/icon.svg",
           "/manifest.webmanifest",
         ]),

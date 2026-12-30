@@ -1,6 +1,8 @@
 import { useRef, useLayoutEffect } from "react";
-import { completed, letters } from "./model";
-import { Landscape } from "./Landscape";
+import { WritingField } from "./WritingField";
+import { themes } from "./themes";
+import { readyToFinish } from "./model";
+import { Landscape, writingProgress } from "./Landscape";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -67,26 +69,9 @@ function Cover({ kind: k }: { kind: number }) {
     </div>
   );
 }
-function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
+function Diagram({ kind, preview }: { kind: number; preview?: number }) {
   const color = catalog[kind].color;
   const drawing = useRef<SVGSVGElement>(null);
-  // Purchase is the only timed movement. Ordinary scrolling never queues animations.
-  useLayoutEffect(() => {
-    if (!busy) return;
-    const svg = drawing.current!;
-    const animations = Array.from(
-      svg.querySelectorAll<SVGGElement>(".layer"),
-    ).map((layer) =>
-      layer.animate(
-        [
-          { transform: getComputedStyle(layer).transform },
-          { transform: "translateY(" + layer.dataset.start + "px)" },
-        ],
-        { duration: 650, easing: "ease-in-out", fill: "forwards" },
-      ),
-    );
-    return () => animations.forEach((a) => a.cancel());
-  }, [busy]);
   useLayoutEffect(() => {
     const svg = drawing.current!;
     const layers = Array.from(svg.querySelectorAll<SVGGElement>(".layer"));
@@ -95,7 +80,8 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
       const root = document.documentElement;
       const range = root.scrollHeight - root.clientHeight;
       const fraction =
-        range > 0 ? Math.min(1, Math.max(0, window.scrollY / range)) : 0;
+        preview ??
+        (range > 0 ? Math.min(1, Math.max(0, window.scrollY / range)) : 0);
       layers.forEach((layer, i) => {
         const start = Number(layer.dataset.start);
         const end = Number(layer.dataset.end);
@@ -105,6 +91,10 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
         );
         labels[i].setAttribute("opacity", String(fraction));
       });
+    }
+    if (preview !== undefined) {
+      place();
+      return;
     }
     const observer = new ResizeObserver(place);
     observer.observe(document.body);
@@ -116,15 +106,11 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
       window.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
     };
-  }, []);
+  }, [preview]);
   return (
-    <svg
-      ref={drawing}
-      className={busy ? "diagram busy" : "diagram"}
-      viewBox="0 0 360 286"
-    >
+    <svg ref={drawing} className="diagram" viewBox="0 0 360 286">
       {["裏表紙", "しおり", "紙面", "製本部分", "表紙"].map((name, i) => {
-        const closed = [116, 113, 111, 103, 101][i];
+        const closed = [90.5, 87.5, 85.5, 77.5, 75.5][i];
         const left = i === 0 || i === 3;
         const y = [235, 197, 138, 98, 33][i];
         return (
@@ -193,67 +179,16 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
     </svg>
   );
 }
-function WritingField({
-  value,
-  limit,
-  label,
-  locked,
-  rows,
-  save,
-}: {
-  value: string;
-  limit: number;
-  label: string;
-  locked: boolean;
-  rows: number;
-  save: (value: string) => void;
-}) {
-  const composing = useRef(false);
-  const [draft, show] = useState<string | null>(null);
-  function commit(el: HTMLTextAreaElement) {
-    const raw = el.value;
-    show(null);
-    const chars = letters(raw);
-    if (chars.length <= limit) {
-      save(raw);
-      return;
-    }
-    // Preserve existing text following an insertion at the character limit.
-    const tail = letters(raw.slice(el.selectionEnd));
-    const prefix = chars.slice(0, Math.max(0, limit - tail.length)).join("");
-    const result = prefix + tail.slice(0, limit).join("");
-    el.value = result;
-    el.setSelectionRange(prefix.length, prefix.length);
-    save(result);
-  }
-  return (
-    <textarea
-      aria-label={label}
-      readOnly={locked}
-      style={{ height: rows * 28 }}
-      value={draft ?? value}
-      onCompositionStart={() => {
-        composing.current = true;
-      }}
-      onCompositionEnd={(e) => {
-        composing.current = false;
-        commit(e.currentTarget);
-      }}
-      onChange={(e) => {
-        if (composing.current) show(e.currentTarget.value);
-        else commit(e.currentTarget);
-      }}
-    />
-  );
-}
 function Paper({
   book: b,
   day,
   update,
+  test = false,
 }: {
   book: Book;
   day: string;
   update?: (b: Book) => void;
+  test?: boolean;
 }) {
   const t = catalog[b.kind],
     p = b.pages[day] || blank();
@@ -262,12 +197,12 @@ function Paper({
       <div className="row">
         <b>{t.name}</b>
         {day.replaceAll("-", " / ")}
-        {completed(b.kind, day, p.values) && <em>完成</em>}
+        {p.complete && (test || day <= dateKey()) && <em>完成</em>}
       </div>
       <section>
         {t.fields.map((f) => {
           const value = p.values[f.id] || "";
-          const locked = !update || !editable(b, day, f.plan);
+          const locked = !update || (!test && !editable(b, day, f.plan));
           return (
             <label key={f.id} style={{ gridColumn: "span " + f.width }}>
               <span className="row">
@@ -275,9 +210,6 @@ function Paper({
                   {!value.trim() && !locked && <i>◇ </i>}
                   {f.label}
                 </span>
-                <small>
-                  {letters(value).length}/{f.limit}
-                </small>
               </span>
               <WritingField
                 key={day}
@@ -285,7 +217,7 @@ function Paper({
                 locked={locked}
                 value={value}
                 save={(next) => {
-                  if (!update || !editable(b, day, f.plan)) return;
+                  if (!update || (!test && !editable(b, day, f.plan))) return;
                   const values = { ...p.values, [f.id]: next };
                   update({
                     ...b,
@@ -294,7 +226,14 @@ function Paper({
                       [day]: {
                         ...p,
                         values,
-                        complete: completed(b.kind, day, values),
+                        complete:
+                          p.complete &&
+                          readyToFinish(
+                            b.kind,
+                            day,
+                            values,
+                            test ? day : dateKey(),
+                          ),
                       },
                     },
                   });
@@ -313,7 +252,6 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
     [screen, view] = useState(0),
     [date, setDate] = useState(dateKey()),
     [kind, inspect] = useState(0),
-    [busy, animate] = useState(false),
     [status, report] = useState("端末に自動保存"),
     [now, tick] = useState(new Date());
   useEffect(() => {
@@ -366,15 +304,20 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
   return (
     <>
       <header>
-        <button disabled={busy} className="logo" onClick={() => go(0)}>
+        <button className="logo" onClick={() => go(0)}>
           <BookOpen size={30} strokeWidth={1.4} />
           {brand}
         </button>
+        {import.meta.env.VITE_TEST_MODE !== "false" && (
+          <button className="settings" onClick={() => go(5)}>
+            開発・テスト
+          </button>
+        )}
         <nav>
           {[Feather, LibraryBig, Store].map((Icon, i) => (
             <button
               key={i}
-              disabled={busy}
+
               className={
                 (screen === 4 ? 2 : screen === 3 ? 0 : screen) === i
                   ? "current"
@@ -389,7 +332,9 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
         </nav>
       </header>
       <main>
-        {!b && screen < 2 ? (
+        {screen === 5 ? (
+          <Lab exit={() => go(0)} />
+        ) : !b && screen < 2 ? (
           <div className="empty">
             <h2>{tabs[screen]}</h2>まだ手帳がありません。
             <button className="primary" onClick={() => go(2)}>
@@ -411,10 +356,14 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                 <span>
                   {number(b.kind)}　<b>{t.name}</b>
                 </span>
-                {completed(b.kind, today, p.values, today) ? (
+                {p.complete ? (
                   <em>完成</em>
                 ) : active ? (
-                  <i>未記入 {t.fields.length - count} 欄</i>
+                  <i>
+                    {count === t.fields.length
+                      ? "完成待ち"
+                      : "未記入 " + (t.fields.length - count) + " 欄"}
+                  </i>
                 ) : b.abandoned ? (
                   "使用終了"
                 ) : (
@@ -480,8 +429,8 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                               : "期間終了"}{" "}
                           ・{" "}
                           {
-                            Object.entries(v.pages).filter(([d, q]) =>
-                              completed(v.kind, d, q.values, today),
+                            Object.entries(v.pages).filter(
+                              ([d, q]) => d <= today && q.complete,
                             ).length
                           }{" "}
                           /{" "}
@@ -534,13 +483,13 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
           </>
         ) : screen === 4 ? (
           <>
-            <button disabled={busy} onClick={() => go(2)}>
+            <button onClick={() => go(2)}>
               <ArrowLeft size={16} /> 標本室へ
             </button>
             <div className="detail">
               <div className="track">
                 <div>
-                  <Diagram kind={kind} busy={busy} />
+                  <Diagram kind={kind} />
                   <center>↓　スクロールで装丁を見る</center>
                 </div>
               </div>
@@ -553,25 +502,20 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                 {item.description}
                 <p>
                   {item.years}年間　・　{item.level}　・　1日{" "}
-                  {item.fields.length} 欄（最大
-                  {item.fields.reduce((s, f) => s + f.limit, 0)}字）
+                  {item.fields.length} 欄{" "}
                 </p>
                 <button
                   className="primary"
-                  disabled={busy}
+
                   onClick={() => {
-                    animate(true);
-                    setTimeout(() => {
-                      set({
-                        books: [...lib.books, acquire(kind)],
-                        selected: lib.books.length,
-                      });
-                      animate(false);
-                      go(1);
-                    }, 940);
+                    set({
+                      books: [...lib.books, acquire(kind)],
+                      selected: lib.books.length,
+                    });
+                    go(1);
                   }}
                 >
-                  {busy ? "製本中…" : "無料で入手する"}
+                  無料で入手する
                 </button>
                 <h3>紙面見本</h3>
                 <Paper day={today} book={acquire(kind)} />
@@ -617,9 +561,34 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
               day={date}
               kind={b.kind}
               values={b.pages[date]?.values ?? {}}
-              today={today}
+              done={date <= today && !!b.pages[date]?.complete}
             />
             <Paper book={b} day={date} update={change} />
+            {editable(b, date, false, now) && !b.pages[date]?.complete && (
+              <button
+                className="primary"
+                disabled={
+                  !readyToFinish(b.kind, date, b.pages[date]?.values ?? {})
+                }
+                onClick={() => {
+                  const page = b.pages[date];
+                  if (
+                    page &&
+                    editable(b, date, false) &&
+                    readyToFinish(b.kind, date, page.values)
+                  )
+                    change({
+                      ...b,
+                      pages: {
+                        ...b.pages,
+                        [date]: { ...page, complete: true },
+                      },
+                    });
+                }}
+              >
+                ページを完成する
+              </button>
+            )}
             <p>
               {editable(b, date, false, now)
                 ? "翌朝 5 時まで編集できます"
@@ -645,3 +614,136 @@ connect()
   );
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js");
+
+// A separate in-memory library. No reference to the user's store or clock.
+function Lab({ exit }: { exit: () => void }) {
+  const freshBooks = () => catalog.map((_, i) => acquire(i));
+  const [books, setBooks] = useState(freshBooks);
+  const [kind, choose] = useState(0);
+  const [day, date] = useState(dateKey());
+  const [diagram, toggle] = useState(false);
+  const [progress, setProgress] = useState<number | null>(1);
+  const frame = useRef(0);
+  const stop = () => cancelAnimationFrame(frame.current);
+  useEffect(() => stop, []);
+  const book = books[kind];
+  const page = book.pages[day] ?? blank();
+  function play(from: number, to: number) {
+    stop();
+    const start = performance.now();
+    function step(t: number) {
+      const f = Math.min(1, (t - start) / 3500);
+      setProgress(from + f * (to - from));
+      if (f < 1) frame.current = requestAnimationFrame(step);
+    }
+    step(start);
+  }
+  function reset() {
+    stop();
+    toggle(false);
+    setBooks(freshBooks());
+    date(dateKey());
+    choose(0);
+    setProgress(0);
+  }
+  return (
+    <div className="editor lab">
+      <Landscape
+        key={day}
+        day={day}
+        kind={kind}
+        done={page.complete}
+        values={page.values}
+        preview={progress}
+      />
+      <div className="tools">
+        <div className="row">
+          <b>開発・テスト</b>
+          <button onClick={exit}>書斎へ戻る</button>
+        </div>
+        <input
+          type="date"
+          aria-label="テスト日付"
+          value={day}
+          onChange={(e) => {
+            if (e.target.value) date(e.target.value);
+          }}
+        />
+        <select
+          aria-label="月別風景"
+          value={Number(day.slice(5, 7))}
+          onChange={(e) =>
+            date(day.slice(0, 5) + e.target.value.padStart(2, "0") + "-01")
+          }
+        >
+          {themes.map((theme, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1}月　{theme.title}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="手帳"
+          value={kind}
+          onChange={(e) => choose(+e.target.value)}
+        >
+          {catalog.map((t, i) => (
+            <option key={i} value={i}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <div className="row">
+          <input
+            aria-label="風景完成度"
+            type="range"
+            min="0"
+            max="100"
+            value={Math.round(
+              (progress ?? writingProgress(kind, page.values)) * 100,
+            )}
+            onChange={(e) => {
+              stop();
+              setProgress(+e.target.value / 100);
+            }}
+          />
+          {progress === null ? "記入連動" : Math.round(progress * 100) + "%"}
+        </div>
+        <button onClick={() => play(0, 1)}>再生</button>
+        <button onClick={() => play(1, 0)}>逆再生</button>
+        <button onClick={stop}>停止</button>
+        <button
+          onClick={() => {
+            toggle(false);
+            play(writingProgress(kind, page.values), 1);
+          }}
+        >
+          完成演出
+        </button>
+        <button onClick={() => toggle(!diagram)}>
+          {diagram ? "紙面を表示" : "分解図を表示"}
+        </button>
+        <button onClick={reset}>テスト記録をリセット</button>
+        <p>この画面だけの一時記録です。離れると消去されます。</p>
+      </div>
+      {diagram ? (
+        <Diagram
+          kind={kind}
+          preview={progress ?? writingProgress(kind, page.values)}
+        />
+      ) : (
+        <Paper
+          key={kind}
+          book={book}
+          test
+          day={day}
+          update={(next) => {
+            stop();
+            setProgress(null);
+            setBooks(books.map((v, i) => (i === kind ? next : v)));
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef } from "react";
-import { catalog, completed, letters, type Page } from "./model";
+import { catalog, letters, type Page } from "./model";
 
 // All parts share a single timeline. A stroke grows from its root to its tip.
 const stage = (start: number, duration: number) =>
@@ -33,297 +33,635 @@ function Stroke({
   );
 }
 
-function Temple({ snow }: { snow: boolean }) {
+import { themes, type Theme } from "./themes";
+
+function Hall({
+  snow,
+  lights,
+  start,
+}: {
+  snow: boolean;
+  lights: boolean;
+  start: number;
+}) {
   return (
-    <g stroke={ink} strokeLinejoin="round">
-      <path
-        d="M44 324H350M60 316H334M70 308H324"
-        strokeWidth="6"
-        pathLength="1"
-        strokeDasharray="1"
-        style={draw(0.36, 0.13)}
-      />
-      {[0, 1, 2].map((i) => {
-        const t = 0.43 + i * 0.13;
-        return (
-          <g
-            key={i}
-            transform={`translate(196 ${306 - i * 79}) scale(${1 - i * 0.09} 1)`}
-          >
-            <g style={{ transform: "scaleY(" + stage(t + 0.05, 0.08) + ")" }}>
-              <rect x="-104" y="-64" width="208" height="64" fill="#e9dcc4" />
-              {list(23).map((j) => (
-                <path key={j} d={`M${j * 9 - 99} -60v55`} opacity=".45" />
-              ))}
-              <path d="M-104 -12H104M-104 -42H104" />
-            </g>
-            {[-108, -66, -24, 24, 66, 108].map((x, j) => (
-              <Stroke
-                key={x}
-                d={`M${x} 0v-70`}
-                width={8}
-                start={t + j * 0.006}
-                duration={0.08}
-              />
-            ))}
-            <g fill="none" stroke={red}>
-              <Stroke
-                d="M-129 -57H129M-135 -66H135"
-                start={t + 0.08}
-                duration={0.08}
-                width={6}
-              />
-            </g>
-            {[-1, 1].map((dir) => (
-              <g key={dir} transform={`translate(0 -67) scale(${dir} 1)`}>
-                <g
-                  style={{
-                    transform: "scaleX(" + stage(t + 0.12, 0.115) + ")",
-                  }}
-                >
-                  <path
-                    fill={snow ? ivory : "#6d6459"}
-                    d="M0 -53Q76 -5 165 -22Q144 5 107 2H0Z"
-                  />
-                  {list(13).map((n) => (
-                    <path
-                      key={n}
-                      d={`M${n * 7} ${-51 + n * 2.64} Q${n * 9} -9 ${n * 11} -3`}
-                      stroke="#e5d8be"
-                      strokeWidth=".9"
-                    />
-                  ))}
-                  <path d="M0 1Q147 7 166 -22" strokeWidth="5" fill="none" />
-                </g>
-              </g>
-            ))}
+    <g stroke={ink} strokeWidth="1" strokeLinejoin="round">
+      <g style={{ transform: "scaleY(" + stage(start + 0.045, 0.12) + ")" }}>
+        <path d="M-110 0v-64H110V0z" fill="#d9ccb3" />
+        {[-75, -25, 25, 75].map((x) => (
+          <g key={x} transform={`translate(${x} -51)`}>
+            <path
+              d="M-19 46V9Q-17 3 0 0Q17 3 19 9V46Z"
+              fill={lights ? "#dfa076" : ivory}
+            />
+            <path
+              d="M-17 15H17M-17 26H17M-17 37H17M0 1V46M-9 4V46M9 4V46"
+              fill="none"
+            />
           </g>
-        );
-      })}
-      <Stroke d="M196 32V1" start={0.9} duration={0.075} width={4} />
-      <g style={{ opacity: stage(0.94, 0.06) }}>
-        {[8, 14, 20, 26].map((y) => (
-          <ellipse key={y} cx="196" cy={y} rx={y * 0.35} ry="2" fill={ink} />
+        ))}
+        <path d="M-135 0H135L126 6H-126ZM-135 -10H135V-7H-135Z" fill={ink} />
+        <path d="M-132 -23H132V-20H-132Z" fill={red} />
+        {list(23).map((i) => (
+          <path key={i} d={`M${i * 11.6 - 128} -22v18`} strokeWidth="2" />
+        ))}
+      </g>
+      {[-110, -52, 0, 52, 110].map((x, i) => (
+        <g key={x} transform={`translate(${x} 0)`} style={{ color: red }}>
+          <Stroke
+            d="M0 0V-66"
+            width={9}
+            start={start + i * 0.008}
+            duration={0.105}
+          />
+          <g style={{ transform: "scaleY(" + stage(start + 0.07, 0.07) + ")" }}>
+            <path d="M-2 0V-64" stroke="#b59276" strokeWidth="2" />
+            <path d="M-17 -62h34v5h-6v6H-11v-6h-6Z" fill={red} />
+          </g>
+        </g>
+      ))}
+      <g transform="translate(0 -62)" fill="none">
+        <Stroke
+          d="M-142 0H142"
+          width={7}
+          start={start + 0.11}
+          duration={0.065}
+        />
+        {[-1, 1].map((side) => (
+          <g key={side} transform={`scale(${side} 1)`}>
+            <g
+              style={{
+                transform: "scaleX(" + stage(start + 0.13, 0.135) + ")",
+              }}
+            >
+              <path
+                d="M0 -69 C43 -39 94 -14 172 -29 Q160 -14 131 -9 Q84 -1 0 -3Z"
+                fill={snow ? ivory : "#918477"}
+              />
+              <path
+                d="M0 -65Q67 -12 165 -25M0 -7 Q152 -5 172 -29"
+                strokeWidth="2.5"
+              />
+              <path
+                d="M0 -2 Q153 -1 172 -29 Q161 -4 111 0 L0 4"
+                fill="#53483e"
+              />
+              {list(21).map((n) => {
+                const u = n / 21,
+                  x = u * 166,
+                  y = -9 - 16 * u ** 4;
+                return (
+                  <path
+                    key={n}
+                    d={`M${x * 0.13} ${-61 + u * 16} Q${x * 0.64} ${-16 - u * 8} ${x} ${y} q4 5 7 -1`}
+                    strokeWidth=".95"
+                  />
+                );
+              })}
+              <path
+                d="M0 -69Q83 -8 172 -29l-3 -6q-7 6 -17 5Q62 -22 14 -74H0"
+                fill={snow ? ivory : ink}
+              />
+              <path d="M0 -68Q74 -15 153 -26" stroke={ivory} />
+              <path d="M0 -7 Q140 -4 168 -24" stroke="#e2d1b4" />
+            </g>
+          </g>
         ))}
       </g>
     </g>
   );
 }
-function Tree({ season, offset }: { season: number; offset: number }) {
-  const foliage = [ivory, "#e3b1a4", "#88866e", "#b66647"][season];
+
+function Architecture({ theme: t }: { theme: Theme }) {
+  const hall = (start: number) => (
+    <Hall
+      start={start}
+      snow={t.ground === "snow"}
+      lights={t.ground === "snow" || t.motion === "moon"}
+    />
+  );
   return (
-    <g fill="none" stroke={ink} strokeLinecap="round">
-      <Stroke
-        d="M64 365Q101 294 76 241Q52 189 113 132"
-        width={22}
-        start={0.035}
-        duration={0.23}
-      />
-      <Stroke
-        d="M60 365Q94 299 70 240Q54 193 109 132"
-        width={3}
-        start={0.035}
-        duration={0.23}
-      />
-      {[
-        [79, 248, 214, 131],
-        [72, 222, 14, 103],
-        [74, 186, 158, 46],
-        [94, 155, 65, 44],
-        [111, 132, 256, 80],
-      ].map(([x, y, tx, ty], i) => {
-        const start = 0.145 + i * 0.03;
-        const end = tx + offset;
-        return (
-          <g key={i}>
+    <g fill="none" stroke={ink} strokeLinejoin="round">
+      <g
+        style={{
+          transformOrigin: "190px 308px",
+          transform: "scaleX(" + stage(0.21, 0.19) + ")",
+        }}
+      >
+        <path
+          d="M4 325Q45 310 80 306L135 296 248 300Q316 288 390 312Q311 305 261 326L205 319 136 328Q74 314 4 325Z"
+          fill="#d8cbb5"
+          stroke="none"
+        />
+        {list(8).map((i) => (
+          <path
+            key={i}
+            d={`M${16 + i * 17} ${328 + i * 3} q54 -15 112 -12 l${109 - i * 13} -4 q82 -14 127 6`}
+            strokeWidth=".65"
+          />
+        ))}
+      </g>
+      {t.building === "bridge" ? (
+        <g>
+          <g transform="translate(270 213) scale(.6)">{hall(0.43)}</g>
+          <Stroke
+            d="M9 319Q180 149 380 304"
+            width={16}
+            start={0.38}
+            duration={0.28}
+          />
+          <Stroke
+            d="M9 316Q180 146 380 301"
+            width={7}
+            start={0.4}
+            duration={0.28}
+          />
+          {list(15).map((i) => {
+            const u = i / 14;
+            return (
+              <Stroke
+                key={i}
+                d={`M${10 + u * 368} ${315 - 334 * u + 320 * u * u}v-39`}
+                width={4}
+                start={0.48 + u * 0.27}
+                duration={0.09}
+              />
+            );
+          })}
+          <g stroke={red}>
             <Stroke
-              d={`M${x} ${y} Q${x} ${ty + 29} ${end} ${ty}`}
-              width={8 - i}
-              start={start}
-              duration={0.17}
+              d="M8 275Q180 105 379 260"
+              width={7}
+              start={0.69}
+              duration={0.27}
             />
-            {list(6).map((j) => {
-              const u = 0.28 + j * 0.137;
-              const a = x + (end - x) * u * u,
-                b = (1 - u) ** 2 * y + 2 * u * (1 - u) * (ty + 29) + u * u * ty;
-              const dx = (j % 2 ? 1 : -1) * (16 + 4 * j),
-                dy = -18 - ((i + j) % 3) * 9;
-              const t = start + 0.16 * u;
-              return (
-                <g key={j} transform={`translate(${a} ${b})`}>
-                  <Stroke
-                    d={`M0 0q${dx * 0.8} -4 ${dx} ${dy}`}
-                    width={2.6}
-                    start={t}
-                    duration={0.08}
-                  />
-                  <g transform={`translate(${dx} ${dy})`}>
-                    <g
-                      stroke="none"
-                      fill={foliage}
-                      style={{
-                        transform:
-                          "scale(" + stage(t + 0.08 + j * 0.013, 0.115) + ")",
-                      }}
-                    >
-                      {season === 1 ? (
-                        <>
-                          {list(5).map((k) => (
-                            <ellipse
-                              key={k}
-                              cy="-7"
-                              rx="5.2"
-                              ry="8"
-                              transform={`rotate(${72 * k})`}
-                            />
-                          ))}
-                          <circle r="3" fill={red} />
-                          <circle cx="10" cy="8" r="5" fill="#f4d4c5" />
-                        </>
-                      ) : season === 0 ? (
-                        <path d="M-9 2Q0 -10 11 1Z" />
-                      ) : (
-                        <path d="M0 0Q-26 0 -19 -22Q0 -19 0 0Q0 -32 23 -28Q24 -4 0 0Q24 -10 27 6Q11 14 0 0" />
-                      )}
-                    </g>
-                  </g>
-                </g>
-              );
-            })}
           </g>
-        );
-      })}
+        </g>
+      ) : t.building === "town" ? (
+        <>
+          {[
+            [90, 254, 0.49],
+            [275, 269, 0.71],
+            [118, 310, 0.84],
+          ].map(([x, y, k], i) => (
+            <g key={i} transform={`translate(${x} ${y}) scale(${k})`}>
+              <g transform="translate(0 -78)">{hall(0.43 + i * 0.1)}</g>
+              {hall(0.29 + i * 0.1)}
+              <g style={{ opacity: stage(0.82, 0.15) }}>
+                <path
+                  d="M78 -54v14m-8 0q-9 12 0 24h16q10 -13 0 -24Z"
+                  fill={red}
+                />
+                <path d="M68 -34h20M68 -29h20M68 -24h20" stroke={ivory} />
+              </g>
+            </g>
+          ))}
+        </>
+      ) : (
+        <>
+          {list(t.building === "pagoda" ? 3 : 1).map((i) => (
+            <g
+              key={i}
+              transform={`translate(194 ${303 - 76 * i}) scale(${1 - i * 0.12} ${t.building === "pagoda" ? 0.82 : 1})`}
+            >
+              {hall(0.32 + i * 0.15)}
+            </g>
+          ))}
+          {t.building === "pagoda" ? (
+            <g>
+              <Stroke d="M194 50V3" width={3} start={0.87} duration={0.1} />
+              <path
+                d="M185 36h18m-17 -5h16m-15 -5h14m-13 -5h12m-11 -5h10"
+                style={{ opacity: stage(0.94, 0.06) }}
+              />
+            </g>
+          ) : (
+            <g strokeWidth="4">
+              <Stroke
+                d="M51 316H335M69 310H317"
+                width={4}
+                start={0.6}
+                duration={0.2}
+              />
+            </g>
+          )}
+          {t.building === "shrine" && (
+            <g stroke={red}>
+              <Stroke
+                d="M63 331L71 145M208 331L199 145"
+                width={14}
+                start={0.56}
+                duration={0.25}
+              />
+              <Stroke
+                d="M34 182H237M22 140Q133 158 247 140"
+                width={10}
+                start={0.75}
+                duration={0.17}
+              />
+              <g stroke={ink}>
+                <Stroke
+                  d="M14 129Q133 152 256 129"
+                  width={9}
+                  start={0.82}
+                  duration={0.16}
+                />
+              </g>
+            </g>
+          )}
+        </>
+      )}
+      <g style={{ opacity: stage(0.86, 0.14) }}>
+        <path d="M94 107q11 -3 17 6q4 -11 14 -12M68 91q8 -2 13 4q5 -8 12 -8M268 69q9 1 13 6q5 -8 11 -9" />
+      </g>
     </g>
   );
 }
+
+function Specimen({ theme: t }: { theme: Theme }) {
+  const flower =
+    t.plant === "cherry" || t.plant === "plum" || t.plant === "hydrangea";
+  return (
+    <g fill={t.color} stroke={ink} strokeWidth=".65" strokeLinejoin="round">
+      {flower ? (
+        <>
+          <path d="M0 0Q-13 -1 -25 12Q-5 13 0 0" fill="#978b72" />
+          <path d="M-20 10L-3 3" />
+          {list(t.plant === "hydrangea" ? 6 : 2).map((i) => (
+            <g
+              key={i}
+              transform={`rotate(${i * 137}) translate(0 ${i ? -12 : 0}) scale(${t.plant === "hydrangea" ? 0.55 : i ? 0.65 : 1})`}
+            >
+              {list(5).map((j) => (
+                <g key={j} transform={`rotate(${72 * j})`}>
+                  <path
+                    d="M0 0C-9 -8 -6 -16 -2 -15L0 -13L3 -16Q9 -8 0 0Z"
+                    fill={i % 2 ? ivory : t.color}
+                  />
+                  <path d="M0 0L-2 -8M0 0L2 -6" strokeWidth=".55" />
+                </g>
+              ))}
+            </g>
+          ))}
+        </>
+      ) : t.plant === "pine" ? (
+        list(15).map((i) => (
+          <path
+            key={i}
+            transform={`rotate(${i * 11 - 75})`}
+            d={`M0 0q-3 -14 0 -${20 + (i % 4) * 4}Z`}
+          />
+        ))
+      ) : t.plant === "maple" ? (
+        <>
+          <path d="M0 4L-17 6 -12 0 -24 -7 -10 -6 -15 -21 -4 -12 0 -30 5 -12 16 -21 11 -6 25 -7 13 0 18 6Z" />
+          <path
+            d="M0 7V-24M-12 -17L0 2 12 -17M-19 -5L0 2 19 -5"
+            fill="none"
+            stroke={ivory}
+          />
+        </>
+      ) : (
+        list(3).map((i) => (
+          <g
+            key={i}
+            transform={`rotate(${i * 52 - 49}) scale(${t.plant === "willow" ? 0.48 : 1} 1)`}
+          >
+            <path d="M0 0Q-19 -14 1 -37C-2 -25 17 -16 0 0Z" />
+            <path
+              d="M0 0Q-4 -15 1 -32M-1 -8l7 -9M-2 -13l-6 -7M-2 -17l5 -6"
+              stroke={ivory}
+              fill="none"
+            />
+          </g>
+        ))
+      )}
+    </g>
+  );
+}
+function Canopy({ theme: t, offset }: { theme: Theme; offset: number }) {
+  const willow = t.plant === "willow";
+  const shrub = t.plant === "hydrangea";
+  return (
+    <g stroke={ink} fill="none" strokeLinecap="round">
+      <defs>
+        <g id="botanical">
+          <Specimen theme={t} />
+        </g>
+      </defs>
+      {t.plant !== "reed" && (
+        <>
+          <g
+            style={{
+              clipPath: `inset(calc((1 - ${stage(0.02, 0.29)}) * 100%) 0 0 0)`,
+            }}
+          >
+            <path
+              d="M-12 373C106 314 18 266 60 212Q112 151 55 105L20 33Q46 69 79 104L99 120L114 74L108 137C126 206 46 241 85 301L113 365Q55 342 -12 373Z"
+              fill="#b9a58d"
+              strokeWidth="2.4"
+            />
+            <path
+              d="M14 358C121 299 9 275 83 196Q102 157 75 111M59 338Q87 315 67 274Q51 247 89 199M94 212Q56 254 81 307L85 333M37 352Q118 307 58 258M65 221Q105 169 90 132M58 264Q41 242 68 216M64 118L41 74"
+              strokeWidth="2"
+            />
+            {list(8).map((i) => (
+              <path
+                key={i}
+                transform={`translate(${i * 2} ${-i})`}
+                d="M32 346q33 -23 24 -47M71 326l-7 -32M77 207q21 -24 13 -65M55 249l6 -24M56 104l-12 -26"
+                strokeDasharray="16 3 9 1 1 4"
+                strokeWidth=".75"
+              />
+            ))}
+            <path
+              d="M60 293q-15 -46 2 -30q9 22 -2 30q3 -37 -4 -22Z"
+              fill={ink}
+            />
+          </g>
+          {[
+            [68, 275, 237, 212],
+            [62, 235, 16, 143],
+            [95, 185, 185, 51],
+            [90, 146, 41, 34],
+            [102, 159, 263, 106],
+            [154, 135, 273, 20],
+          ].map(([x, y, ex, ey], i) => {
+            const dx = ex + offset - x,
+              dy = ey - y,
+              s = 0.1 + i * 0.05;
+            return (
+              <g key={i} transform={`translate(${x} ${y})`}>
+                <Stroke
+                  d={`M0 0q${dx * 0.33} ${dy * 0.92} ${dx} ${dy}`}
+                  width={i > 3 ? 4 : 7}
+                  start={s}
+                  duration={0.21}
+                />
+                {list(7).map((j) => {
+                  const u = 0.19 + j * 0.132,
+                    a = dx * (0.66 * u + 0.34 * u * u),
+                    b = dy * (1.84 * u - 0.84 * u * u);
+                  const h = willow
+                    ? 50 + (j % 3) * 22
+                    : -18 - ((j * 13 + i * 9) % 38);
+                  const w = (j % 2 ? 1 : -1) * (17 + j * 3);
+                  const begin = s + 0.19 * u;
+                  return (
+                    <g key={j} transform={`translate(${a} ${b})`}>
+                      <Stroke
+                        d={`M0 0q${w} 0 ${w} ${h}`}
+                        width={1.9}
+                        start={begin}
+                        duration={0.1}
+                      />
+                      <g
+                        transform={`translate(${w} ${h}) rotate(${willow ? 180 : w}) scale(${shrub ? 1.32 : 0.48 + ((i + j) % 4) * 0.14})`}
+                      >
+                        <use
+                          href="#botanical"
+                          style={{
+                            transform:
+                              "scale(" + stage(begin + 0.08, 0.145) + ")",
+                          }}
+                        />
+                      </g>
+                    </g>
+                  );
+                })}
+              </g>
+            );
+          })}
+        </>
+      )}
+      {list(11).map((i) => (
+        <g
+          key={i}
+          transform={`translate(${12 + i * 22} 385) rotate(${((i * 37) % 43) - 20}) scale(${t.plant === "reed" ? 1 : 0.22 + ((i * 17) % 23) / 44})`}
+        >
+          <g
+            style={{
+              transform: "scaleY(" + stage(0.04 + i * 0.04, 0.35) + ")",
+            }}
+          >
+            <path
+              d="M0 0Q-1 -69 -37 -106Q-4 -86 0 0Q7 -94 55 -130Q21 -103 0 0"
+              fill={t.plant === "reed" ? t.color : "#95886d"}
+            />
+            {t.plant === "reed" && (
+              <>
+                <path d="M0 0Q5 -201 37 -266" />
+                {list(19).map((j) => (
+                  <path
+                    key={j}
+                    transform={`translate(${12 + j * 1.38} ${-194 - j * 4})`}
+                    d="M0 0q-8 -13 0 -37M0 0q21 -17 20 -32"
+                  />
+                ))}
+              </>
+            )}
+          </g>
+        </g>
+      ))}
+    </g>
+  );
+}
+
 const Panorama = memo(function Panorama({ day }: { day: string }) {
+  const theme = themes[Number(day.slice(5, 7)) - 1];
   let seed = Number(day.replaceAll("-", ""));
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const season = Math.floor((Number(day.slice(5, 7)) % 12) / 3);
+  const snow = theme.ground === "snow";
   return (
     <>
       <svg
         className="distance"
         viewBox="0 0 1200 800"
         preserveAspectRatio="none"
+        fill="none"
       >
-        {list(3).map((i) => (
-          <path
-            key={i}
-            fill={["#dfd8c8", "#cfc7b6", "#bdb5a4"][i]}
-            d={
-              "M-10 440 " +
-              list(14)
-                .map((j) => `L${j * 100} ${190 + i * 100 + random() * 150}`)
-                .join(" ") +
-              " V810H-10Z"
-            }
-            style={{ opacity: stage(i * 0.05, 0.25) }}
-          />
-        ))}
+        <defs>
+          <pattern
+            id="etch"
+            width="7"
+            height="5"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(28)"
+          >
+            <path d="M0 0V5M2 0V3" stroke={ink} strokeWidth=".6" />
+          </pattern>
+        </defs>
+        {list(3).map((i) => {
+          const points = list(10).map((j) => [
+            j * 147,
+            190 + i * 103 + random() * 135,
+          ]);
+          const ridge =
+            "M-100 440" +
+            points
+              .map(
+                ([x, y]) =>
+                  ` Q${x - 92} ${y + 104} ${x - 66} ${y + 48}l16 -6 12 -16 8 1 14 -19L${x} ${y}`,
+              )
+              .join(" ");
+          return (
+            <g
+              key={i}
+              style={{
+                opacity:
+                  "calc(" +
+                  stage(i * 0.06, 0.24) +
+                  " * " +
+                  (theme.ground === "mist" ? 0.62 : 1) +
+                  ")",
+              }}
+            >
+              <path
+                d={ridge + "V801H-100Z"}
+                fill={snow ? ivory : ["#e5decf", "#d8cebb", "#c3b7a4"][i]}
+                stroke="#ab9e8c"
+              />
+              {points.map(([x, y], j) => (
+                <path
+                  key={j}
+                  d={`M${x} ${y}q-32 64 -143 142l112 -38 -36 59 145 -60Z`}
+                  fill="url(#etch)"
+                  opacity={0.28 + i * 0.14}
+                />
+              ))}
+              {theme.ground === "grove" &&
+                points.map(([x, y], j) => (
+                  <path
+                    key={"p" + j}
+                    transform={`translate(${x} ${y + 82})`}
+                    fill="#958b79"
+                    d="M-88 0l36 -96 12 35 20 -59 14 52 29 -96 46 164Z"
+                  />
+                ))}
+            </g>
+          );
+        })}
         <path
-          fill={season === 0 ? ivory : "#e8e1d1"}
-          d="M0 545Q300 654 635 531T1200 532V810H0Z"
+          d="M0 570Q202 627 514 545T1200 527V800H0Z"
+          fill={snow ? ivory : "#e8e1d1"}
         />
-        {list(20).map((i) => (
+        {list(42).map((i) => (
           <path
             key={i}
-            d={`M${random() * 1200} ${600 + random() * 200}h${30 + random() * 180}`}
-            stroke="#b5ab97"
-            opacity=".65"
+            d={`M${random() * 1200} ${579 + random() * 210} q${80 + random() * 88} ${theme.ground === "river" ? 2 : -19} ${100 + random() * 170} -4`}
+            stroke="#988873"
+            strokeWidth=".8"
+            pathLength="1"
+            strokeDasharray="1"
+            style={draw(i * 0.016, 0.28)}
           />
         ))}
       </svg>
-      <svg className="temple" viewBox="0 0 390 355" fill="none">
+      <svg className="temple" viewBox="0 0 390 355">
         <circle
-          cx={100 + random() * 140}
-          cy="78"
-          r="47"
-          fill={red}
-          style={{ opacity: stage(0.1, 0.35) }}
+          cx={110 + random() * 150}
+          cy="83"
+          r={theme.motion === "moon" ? 72 : 44}
+          fill={theme.motion === "moon" ? ivory : red}
+          style={{ opacity: stage(0.11, 0.36) }}
         />
-        <g transform={`translate(${random() * 27 - 14} 16)`}>
-          <Temple snow={season === 0} />
+        <g transform={`translate(${random() * 16 - 8} 0)`}>
+          <Architecture theme={theme} />
         </g>
       </svg>
       <svg className="boughs" viewBox="0 0 300 380">
-        <Tree season={season} offset={random() * 30 - 15} />
+        <Canopy theme={theme} offset={random() * 22 - 15} />
       </svg>
       <svg
         className="meadow"
         viewBox="0 0 1200 130"
         preserveAspectRatio="none"
         fill="none"
-        stroke={season === 0 ? "#aca596" : "#766d59"}
+        stroke="#817361"
       >
-        {list(60).map((i) => (
-          <g key={i} transform={`translate(${i * 21} 132)`}>
+        {list(32).map((i) => (
+          <g
+            key={i}
+            transform={`translate(${random() * 1200} 135) scale(${0.4 + random() * 0.62})`}
+          >
             <Stroke
-              d={`M0 0q-3 -32 -20 -${40 + random() * 70}M0 0q4 -40 23 -${40 + random() * 80}M0 0l-3 -${random() * 120}`}
-              width={2 + random() * 3}
-              start={random() * 0.14}
-              duration={0.2}
+              d="M0 0Q0 -67 -45 -105Q-9 -64 0 0M0 0Q1 -95 14 -126Q-7 -98 0 0M0 0Q38 -74 64 -84Q30 -74 0 0"
+              width={2}
+              start={random() * 0.2}
+              duration={0.32}
             />
           </g>
         ))}
       </svg>
-      {list(22).map((i) => (
-        <i
-          key={i}
-          className="petal"
-          style={{
-            left: random() * 98 + "%",
-            top: random() * 55 + "%",
-            background: [ivory, red, "#78775d", red][season],
-            animationDelay: -random() * 10 + "s",
-            opacity: stage(0.72 + random() * 0.22, 0.06),
-          }}
-        />
-      ))}
+      {theme.motion !== "moon" &&
+        list(26).map((i) => (
+          <i
+            key={i}
+            className={"petal " + theme.motion}
+            style={{
+              left: random() * 98 + "%",
+              top: random() * 56 + "%",
+              background:
+                snow || theme.motion === "firefly" ? ivory : theme.color,
+              animationDelay: -random() * 10 + "s",
+              opacity: stage(0.69 + random() * 0.25, 0.06),
+            }}
+          />
+        ))}
     </>
   );
 });
 
+export function writingProgress(kind: number, values: Page["values"]) {
+  const fields = catalog[kind].fields;
+  const ratio =
+    fields.reduce(
+      (sum, f) =>
+        sum +
+        letters(values[f.id] ?? "").length /
+          (f.rows * (f.width === 1 ? 9 : 20)),
+      0,
+    ) / fields.length;
+  return 0.91 * Math.sqrt(1 - Math.exp(-2.4 * ratio));
+}
 export function Landscape({
   day,
   values,
   kind,
-  today,
+  done,
+  preview,
 }: {
   day: string;
   values: Page["values"];
   kind: number;
-  today: string;
+  done: boolean;
+  preview?: number | null;
 }) {
-  const fields = catalog[kind].fields;
-  const ratio =
-    fields.reduce(
-      (sum, f) => sum + letters(values[f.id] ?? "").length / f.limit,
-      0,
-    ) / fields.length;
-  const target = completed(kind, day, values, today)
-    ? 1
-    : 0.94 * Math.sqrt(ratio);
+  const target = preview ?? (done ? 1 : writingProgress(kind, values));
+  const direct = preview != null;
   const scene = useRef<HTMLDivElement>(null);
   const current = useRef(target);
   useLayoutEffect(() => {
     const node = scene.current!;
     const from = current.current;
     const start = performance.now();
-    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? 0
-      : Math.abs(target - from) * 1450;
+    const duration =
+      direct || matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0
+        : Math.abs(target - from) * 2350;
     let frame = 0;
     function paint(time: number) {
-      const fraction = duration ? Math.min(1, (time - start) / duration) : 1;
+      const fraction = duration
+        ? Math.max(0, Math.min(1, (time - start) / duration))
+        : 1;
       current.current = from + (target - from) * fraction;
       node.style.setProperty("--growth", String(current.current));
       if (fraction < 1) frame = requestAnimationFrame(paint);
     }
     paint(start);
     return () => cancelAnimationFrame(frame);
-  }, [target]);
+  }, [target, direct]);
   return (
     <div className="landscape" ref={scene} aria-hidden="true">
       <Panorama day={day} />

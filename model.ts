@@ -25,7 +25,6 @@ function field(
     plan,
     required: true,
     type: "text",
-    limit: rows * (width === 1 ? 6 : 14),
   };
 }
 export const catalog = [
@@ -113,7 +112,7 @@ export const blank = (): Page => ({
 export const fresh = () => ({ books: [acquire(0)], selected: 0 });
 export type Library = ReturnType<typeof fresh>;
 
-export function completed(
+export function readyToFinish(
   kind: number,
   day: string,
   values: Page["values"],

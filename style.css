@@ -384,7 +384,7 @@ textarea {
   width: 100%;
   margin-top: 6px;
   resize: none;
-  overflow: auto;
+  overflow: hidden;
   font-size: 16px;
   line-height: 28px;
   word-break: break-all;
@@ -650,4 +650,190 @@ body:has(.editor) header,
   .petal {
     animation: none;
   }
+}
+
+@font-face {
+  font-family: FolioMincho;
+  src: url("/folio-mincho.woff2") format("woff2");
+  font-display: block;
+}
+.writing {
+  position: relative;
+  overflow: clip;
+  margin-top: 6px;
+}
+.writing:focus-within {
+  outline: 1px dashed #a43c3277;
+}
+.writing textarea {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  font-family: FolioMincho, monospace;
+  font-kerning: none;
+  letter-spacing: 0;
+  line-break: anywhere;
+  white-space: pre-wrap;
+  margin: 0;
+  overflow: clip;
+  outline: none;
+  tab-size: 2;
+  appearance: none;
+  -webkit-text-size-adjust: none;
+}
+.settings {
+  font-size: 12px;
+  color: #675a4a;
+}
+.tools {
+  background: #f2ede2f5;
+  text-align: left;
+  padding: 15px 18px;
+  margin-bottom: 22px;
+  border-block: 3px double var(--line);
+}
+.tools input,
+.tools select,
+.tools button {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  margin: 4px;
+  padding: 6px;
+  max-width: 100%;
+}
+.tools input[type="range"] {
+  width: 72%;
+  accent-color: var(--red);
+}
+.tools button:hover {
+  color: var(--red);
+}
+.tools p {
+  margin-bottom: 0;
+}
+.petal.rain {
+  width: 1px;
+  height: 28px;
+  animation: shower 2s linear infinite;
+}
+@keyframes shower {
+  from {
+    transform: translate(8vw, -58vh) rotate(10deg);
+  }
+  to {
+    transform: translate(-13vw, 104vh) rotate(10deg);
+  }
+}
+.petal.firefly {
+  box-shadow: 0 0 5px #e9b98d;
+  animation: float 7s ease-in-out infinite alternate;
+}
+@keyframes float {
+  from {
+    transform: translate(-4vw, 36vh) scale(0.3);
+  }
+  to {
+    transform: translate(3vw, 6vh);
+  }
+}
+.petal.snow {
+  border-radius: 50%;
+  height: 6px;
+  width: 6px;
+}
+.petal.leaf {
+  border-radius: 90% 0;
+  width: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .petal.rain,
+  .petal.firefly {
+    animation: none;
+  }
+}
+.landscape:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url(/grain.svg);
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+}
+main:has(.detail) {
+  padding-top: 0;
+  max-width: 1350px;
+  width: 94%;
+  --pin: 128px;
+}
+.detail {
+  gap: 4%;
+  min-height: calc(100svh + 440px);
+}
+.detail > .track {
+  top: var(--pin);
+  width: 58%;
+  padding: 0;
+}
+.detail > div:last-child {
+  width: 38%;
+  padding-top: 38px;
+}
+.diagram {
+  height: min(50vw, calc(100svh - 200px));
+}
+@media (max-width: 760px) {
+  .settings {
+    position: absolute;
+    right: 3%;
+    font-size: 10px;
+  }
+  main:has(.detail) {
+    --pin: 100px;
+  }
+  .detail {
+    justify-content: flex-start;
+    gap: 0;
+  }
+  .detail > .track {
+    width: 100%;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .diagram {
+    height: min(75vw, 40svh);
+  }
+  .detail > div:last-child {
+    width: 94%;
+    padding-top: 16px;
+  }
+  .detail:before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--pin);
+    background: #f2ede2;
+    z-index: 1;
+  }
+  body:has(.detail) header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: #f2ede2;
+  }
+  main:has(.detail) > button {
+    position: sticky;
+    top: 60px;
+    z-index: 3;
+  }
+}
+.lab .diagram {
+  background: #f2ede2ee;
+  height: min(38svh, 360px);
 }
