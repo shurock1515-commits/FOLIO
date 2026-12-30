@@ -1,0 +1,94 @@
+.april {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.april > * {
+  position: absolute;
+}
+.april .lake {
+  inset: 0;
+  background: url("./lake.png") center bottom / 100% 100% no-repeat;
+  filter: saturate(0.6);
+  opacity: calc(0.45 + var(--growth) * 0.55);
+}
+.april .sakura {
+  left: -3%;
+  bottom: 3%;
+  width: min(70svh, 47vw);
+  filter: saturate(0.81);
+}
+.april .pagoda {
+  right: 1%;
+  bottom: 12%;
+  width: min(48svh, 31vw);
+  filter: saturate(0.71);
+}
+.april .drift {
+  top: -5%;
+  animation: downstream linear infinite;
+  will-change: transform;
+}
+.drift canvas {
+  width: 100%;
+  animation: tumble ease-in-out infinite;
+}
+@keyframes downstream {
+  0% {
+    transform: translate(0, -2vh);
+  }
+  27% {
+    transform: translate(7vw, 25vh);
+  }
+  52% {
+    transform: translate(3vw, 52vh);
+  }
+  81% {
+    transform: translate(14vw, 86vh);
+  }
+  100% {
+    transform: translate(12vw, 110vh);
+  }
+}
+@keyframes tumble {
+  0% {
+    transform: translateX(-10px) rotate(0deg) rotateY(15deg);
+  }
+  35% {
+    transform: translateX(18px) rotate(94deg) rotateY(80deg);
+  }
+  65% {
+    transform: translateX(-8px) rotate(219deg) rotateY(155deg);
+  }
+  100% {
+    transform: translateX(-10px) rotate(360deg) rotateY(375deg);
+  }
+}
+@media (max-width: 960px) {
+  body:has(.april) {
+    --sky: clamp(150px, 28svh, 345px);
+  }
+  .april {
+    top: var(--head);
+    height: var(--sky);
+  }
+  .april .sakura {
+    width: min(62vw, calc(var(--sky) * 0.94));
+    bottom: -2%;
+  }
+  .april .pagoda {
+    width: min(38vw, calc(var(--sky) * 0.76));
+    right: 3%;
+    bottom: 6%;
+  }
+  .april .drift {
+    zoom: 0.72;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .april .drift,
+  .drift canvas {
+    animation-play-state: paused;
+  }
+}

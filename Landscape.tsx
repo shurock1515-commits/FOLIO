@@ -1,3 +1,5 @@
+import { April } from "./april/April";
+import type { Paint } from "./april/paint";
 import { memo, useLayoutEffect, useRef } from "react";
 import { catalog, letters, type Page } from "./model";
 
@@ -640,6 +642,8 @@ export function Landscape({
 }) {
   const target = preview ?? (done ? 1 : writingProgress(kind, values));
   const direct = preview != null;
+  const april = day.slice(5, 7) === "04";
+  const timeline = useRef<Paint | null>(null);
   const scene = useRef<HTMLDivElement>(null);
   const current = useRef(target);
   useLayoutEffect(() => {
@@ -657,14 +661,15 @@ export function Landscape({
         : 1;
       current.current = from + (target - from) * fraction;
       node.style.setProperty("--growth", String(current.current));
+      timeline.current?.(current.current);
       if (fraction < 1) frame = requestAnimationFrame(paint);
     }
     paint(start);
     return () => cancelAnimationFrame(frame);
-  }, [target, direct]);
+  }, [target, direct, april]);
   return (
     <div className="landscape" ref={scene} aria-hidden="true">
-      <Panorama day={day} />
+      {april ? <April timeline={timeline} /> : <Panorama day={day} />}
     </div>
   );
 }
