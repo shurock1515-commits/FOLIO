@@ -112,3 +112,19 @@ export const blank = (): Page => ({
 });
 export const fresh = () => ({ books: [acquire(0)], selected: 0 });
 export type Library = ReturnType<typeof fresh>;
+
+export function completed(
+  kind: number,
+  day: string,
+  values: Page["values"],
+  today = dateKey(),
+) {
+  return (
+    day <= today &&
+    catalog[kind].fields.every((f) => !f.required || !!values[f.id]?.trim())
+  );
+}
+const segmenter = new Intl.Segmenter("ja", { granularity: "grapheme" });
+export function letters(value: string) {
+  return Array.from(segmenter.segment(value), (part) => part.segment);
+}

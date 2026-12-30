@@ -1,3 +1,6 @@
+import { useRef } from "react";
+import { completed, letters } from "./model";
+import { Landscape } from "./Landscape";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -66,9 +69,17 @@ function Cover({ kind: k }: { kind: number }) {
 }
 function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
   const color = catalog[kind].color;
+  const [fraction, move] = useState(0);
+  useEffect(() => {
+    const scroll = () => move(Math.min(1, Math.max(0, window.scrollY / 260)));
+    window.addEventListener("scroll", scroll, { passive: true });
+    return () => window.removeEventListener("scroll", scroll);
+  }, []);
+  const progress = busy ? 0 : fraction;
   return (
     <svg className={"diagram " + (busy ? "busy" : "")} viewBox="0 0 360 286">
       {["裏表紙", "しおり", "紙面", "製本部分", "表紙"].map((name, i) => {
+        const closed = [116, 113, 111, 103, 101][i];
         const left = i === 0 || i === 3;
         const y = [235, 197, 138, 98, 33][i];
         return (
@@ -78,9 +89,7 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
               style={{
                 transform:
                   "translateY(" +
-                  (busy
-                    ? [126, 122, 110, 105, 96][i]
-                    : [166, 128, 80, 45, 0][i]) +
+                  (closed + progress * ([166, 128, 80, 45, 0][i] - closed)) +
                   "px)",
               }}
             >
@@ -122,7 +131,10 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
                 )}
               </g>
             </g>
-            <g className="label">
+            <g
+              className="label"
+              opacity={Math.max(0, (progress - 0.62) * 2.64)}
+            >
               <path
                 d={left ? `M10 ${y}h64l42 -13` : `M350 ${y}h-62l-55 12`}
                 stroke="currentColor"
@@ -143,6 +155,59 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
     </svg>
   );
 }
+function WritingField({
+  value,
+  limit,
+  label,
+  locked,
+  rows,
+  save,
+}: {
+  value: string;
+  limit: number;
+  label: string;
+  locked: boolean;
+  rows: number;
+  save: (value: string) => void;
+}) {
+  const composing = useRef(false);
+  const [draft, show] = useState<string | null>(null);
+  function commit(el: HTMLTextAreaElement) {
+    const raw = el.value;
+    show(null);
+    const chars = letters(raw);
+    if (chars.length <= limit) {
+      save(raw);
+      return;
+    }
+    // Preserve existing text following an insertion at the character limit.
+    const tail = letters(raw.slice(el.selectionEnd));
+    const prefix = chars.slice(0, Math.max(0, limit - tail.length)).join("");
+    const result = prefix + tail.slice(0, limit).join("");
+    el.value = result;
+    el.setSelectionRange(prefix.length, prefix.length);
+    save(result);
+  }
+  return (
+    <textarea
+      aria-label={label}
+      readOnly={locked}
+      style={{ height: rows * 28 }}
+      value={draft ?? value}
+      onCompositionStart={() => {
+        composing.current = true;
+      }}
+      onCompositionEnd={(e) => {
+        composing.current = false;
+        commit(e.currentTarget);
+      }}
+      onChange={(e) => {
+        if (composing.current) show(e.currentTarget.value);
+        else commit(e.currentTarget);
+      }}
+    />
+  );
+}
 function Paper({
   book: b,
   day,
@@ -159,7 +224,7 @@ function Paper({
       <div className="row">
         <b>{t.name}</b>
         {day.replaceAll("-", " / ")}
-        {p.complete && <em>完成</em>}
+        {completed(b.kind, day, p.values) && <em>完成</em>}
       </div>
       <section>
         {t.fields.map((f) => {
@@ -173,26 +238,27 @@ function Paper({
                   {f.label}
                 </span>
                 <small>
-                  {value.length}/{f.limit}
+                  {letters(value).length}/{f.limit}
                 </small>
               </span>
-              <textarea
-                aria-label={f.label}
-                readOnly={locked}
-                maxLength={f.limit}
-                style={{ height: f.rows * 28 }}
+              <WritingField
+                key={day}
+                {...f}
+                locked={locked}
                 value={value}
-                onChange={(e) => {
+                save={(next) => {
                   if (!update || !editable(b, day, f.plan)) return;
-                  const el = e.currentTarget;
-                  if (el.scrollHeight > el.clientHeight + 1) return;
-                  const values = { ...p.values, [f.id]: el.value };
-                  const complete = t.fields.every(
-                    (a) => !a.required || values[a.id]?.trim(),
-                  );
+                  const values = { ...p.values, [f.id]: next };
                   update({
                     ...b,
-                    pages: { ...b.pages, [day]: { ...p, values, complete } },
+                    pages: {
+                      ...b.pages,
+                      [day]: {
+                        ...p,
+                        values,
+                        complete: completed(b.kind, day, values),
+                      },
+                    },
                   });
                 }}
               />
@@ -203,7 +269,7 @@ function Paper({
     </article>
   );
 }
-const tabs = ["閲覧机", "本棚", "標本室"];
+const tabs = ["書斎", "本棚", "標本室"];
 function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
   const [lib, set] = useState<Library>(store.initial),
     [screen, view] = useState(0),
@@ -220,13 +286,26 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
     }
   }, [lib]);
   useEffect(() => {
-    const id = setInterval(() => tick(new Date()), 15000);
-    return () => clearInterval(id);
+    let id: number;
+    function refresh() {
+      const d = new Date();
+      tick(d);
+      const next = new Date(d);
+      next.setHours(d.getHours() < 5 ? 5 : 24, 0, 0, 0);
+      clearTimeout(id);
+      id = window.setTimeout(refresh, next.getTime() - d.getTime() + 10);
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, []);
   const today = dateKey(now),
-    b = lib.books[lib.selected],
-    t = catalog[b.kind],
-    p = b.pages[today] || blank(),
+    b = lib.books[lib.selected] ?? lib.books[0],
+    t = catalog[b?.kind ?? 0],
+    p = b?.pages[today] || blank(),
     item = catalog[kind];
   const count = t.fields.filter((f) => p.values[f.id]?.trim()).length;
   function go(n: number) {
@@ -245,7 +324,7 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
       books: lib.books.map((v, i) => (i === lib.selected ? book : v)),
     });
   }
-  const active = editable(b, today, false, now);
+  const active = b && editable(b, today, false, now);
   return (
     <>
       <header>
@@ -272,13 +351,20 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
         </nav>
       </header>
       <main>
-        {screen === 0 ? (
+        {!b && screen < 2 ? (
+          <div className="empty">
+            <h2>{tabs[screen]}</h2>まだ手帳がありません。
+            <button className="primary" onClick={() => go(2)}>
+              標本室で手帳を選ぶ
+            </button>
+          </div>
+        ) : screen === 0 ? (
           <div className="desk">
             <button className="hero" onClick={() => open(lib.selected)}>
               <Cover kind={b.kind} />
             </button>
             <div className="info">
-              <div className="eyebrow">READING DESK</div>
+              <div className="eyebrow">書斎　/　STUDY</div>
               <h1>
                 {now.getMonth() + 1}月{now.getDate()}日{" "}
                 <span>{"日月火水木金土"[now.getDay()]}曜日</span>
@@ -287,12 +373,12 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                 <span>
                   {number(b.kind)}　<b>{t.name}</b>
                 </span>
-                {p.complete ? (
+                {completed(b.kind, today, p.values, today) ? (
                   <em>完成</em>
                 ) : active ? (
                   <i>未記入 {t.fields.length - count} 欄</i>
                 ) : b.abandoned ? (
-                  "放棄済み"
+                  "使用終了"
                 ) : (
                   "期間終了"
                 )}
@@ -326,7 +412,7 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
             <div className="eyebrow">
               {screen === 1 ? "MY LIBRARY" : "COLLECTION"}
             </div>
-            <h2>{screen === 1 ? "本棚" : "手帳の標本室"}</h2>
+            <h2>{screen === 1 ? "本棚" : "標本室"}</h2>
             <div className="shelf">
               {(screen === 1
                 ? lib.books.map((v) => v.kind)
@@ -350,14 +436,15 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                       {screen === 1 ? (
                         <>
                           {v.abandoned
-                            ? "放棄済み"
+                            ? "使用終了"
                             : editable(v, v.last, true)
                               ? "使用中"
                               : "期間終了"}{" "}
                           ・{" "}
                           {
-                            Object.values(v.pages).filter((q) => q.complete)
-                              .length
+                            Object.entries(v.pages).filter(([d, q]) =>
+                              completed(v.kind, d, q.values, today),
+                            ).length
                           }{" "}
                           /{" "}
                           {(Date.parse(v.last) - Date.parse(v.start)) /
@@ -377,28 +464,31 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                         </>
                       )}
                     </button>
-                    {screen === 1 &&
-                      !v.abandoned &&
-                      editable(v, v.last, true) && (
-                        <button
-                          className="link"
-                          onClick={() => {
-                            if (
-                              confirm(
-                                "この手帳を放棄しますか？ 記録は残りますが、以後は編集できません。",
-                              )
+                    {screen === 1 && (
+                      <button
+                        className="link"
+                        onClick={() => {
+                          if (
+                            !confirm(
+                              a.name +
+                                "（" +
+                                v.start +
+                                " 開始）とすべての記録を削除しますか？ この操作は取り消せません。",
                             )
-                              set({
-                                ...lib,
-                                books: lib.books.map((x) =>
-                                  x === v ? { ...v, abandoned: true } : x,
-                                ),
-                              });
-                          }}
-                        >
-                          放棄する
-                        </button>
-                      )}
+                          )
+                            return;
+                          const books = lib.books.filter(
+                            (_, index) => index !== i,
+                          );
+                          set({
+                            books,
+                            selected: Math.max(0, books.indexOf(b)),
+                          });
+                        }}
+                      >
+                        削除する
+                      </button>
+                    )}
                   </div>
                 );
               })}
@@ -411,7 +501,12 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
             </button>
             <div className="detail">
               <div>
-                <Diagram kind={kind} busy={busy} />
+                <div className="track">
+                  <div>
+                    <Diagram kind={kind} busy={busy} />
+                    <center>↓　スクロールで装丁を見る</center>
+                  </div>
+                </div>
                 <small>
                   {number(kind)}　/　{item.binding}
                 </small>
@@ -480,6 +575,13 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                 <ChevronRight />
               </button>
             </div>
+            <Landscape
+              key={date}
+              day={date}
+              kind={b.kind}
+              values={b.pages[date]?.values ?? {}}
+              today={today}
+            />
             <Paper book={b} day={date} update={change} />
             <p>
               {editable(b, date, false, now)
