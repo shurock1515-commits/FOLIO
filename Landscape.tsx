@@ -1,119 +1,290 @@
-import { useMemo, useRef, useEffect, useState } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { catalog, completed, letters, type Page } from "./model";
 
-const clamp = (n: number) => Math.max(0, Math.min(1, n));
-const ink = "#302b26",
-  paper = "#fff9ec",
-  shadow = "#c5bba8",
-  red = "#a43c32";
-function layout(day: string) {
-  let seed = Number(day.replaceAll("-", ""));
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
-  const season = Math.floor((Number(day.slice(5, 7)) % 12) / 3);
-  const ridge = Array.from({ length: 6 }, (_, i) => [
-    90 + i * 51,
-    85 - random() * 34,
-  ]);
-  const houses = [147, 224, 305].map((x) => ({
-    x: x + random() * 16 - 8,
-    size: 0.73 + random() * 0.32,
-  }));
-  const trees = [
-    [78, 111],
-    [104, 100],
-    [186, 91],
-    [264, 92],
-    [349, 104],
-    [380, 114],
-    [118, 128],
-    [282, 143],
-    [316, 133],
-    [174, 143],
-  ].map(([x, y]) => ({
-    x: x + random() * 12 - 6,
-    y,
-    size: 0.5 + random() * 0.52,
-  }));
-  return { season, ridge, houses, trees };
-}
-function Cottage({ amount, winter }: { amount: number; winter: boolean }) {
-  const wall = clamp(amount * 1.45),
-    roof = clamp((amount - 0.5) * 2);
+// All parts share a single timeline. A stroke grows from its root to its tip.
+const stage = (start: number, duration: number) =>
+  `clamp(0, (var(--growth) - ${start}) / ${duration}, 1)`;
+const draw = (start: number, duration: number) => ({
+  strokeDashoffset: `calc(1 - ${stage(start, duration)})`,
+});
+const ink = "#493e35",
+  red = "#a43c32",
+  ivory = "#fffaf0";
+const list = (n: number) => Array.from({ length: n }, (_, i) => i);
+function Stroke({
+  d,
+  width,
+  start,
+  duration,
+}: {
+  d: string;
+  width: number;
+  start: number;
+  duration: number;
+}) {
   return (
-    <>
-      <path
-        d="M-34 -3L9 12 48 0 11 -12Z"
-        fill={shadow}
-        stroke="none"
-        opacity={wall}
-      />
-      <g className="grow" style={{ transform: "scaleY(" + wall + ")" }}>
-        <path fill={paper} d="M-27 -8V-43L-11 -58 6 -32V4Z" />
-        <path fill={shadow} d="M6 4V-32L32 -41V-5Z" />
-        <path fill={ink} d="M-16 -4V-24L-6 -20V0Z" />
-        <path d="M12 -13V-24L19 -26V-15ZM23 -17V-28L29 -30V-19Z" fill={paper} />
-        <circle cx="-11" cy="-37" r="4" fill={red} />
-        <path d="M-27 -12L6 0 32 -9M15 -25V-14M26 -29V-18" />
-      </g>
-      <g
-        className="grow"
-        style={{
-          opacity: roof,
-          transform: "translateY(" + -18 * (1 - roof) + "px)",
-        }}
-      >
-        <path
-          fill={winter ? paper : ink}
-          d="M-32 -41L-11 -61 17 -71 37 -43 5 -31 -11 -57 -30 -39Z"
-        />
-        <path
-          d="M-11 -60L6 -33M-4 -62L13 -35M4 -65L21 -38M12 -68L29 -41"
-          stroke={shadow}
-        />
-        <path fill={paper} d="M17 -56V-75L25 -78V-59L21 -56Z" />
-      </g>
-    </>
+    <path
+      d={d}
+      strokeWidth={width}
+      pathLength="1"
+      strokeDasharray="1"
+      style={{ ...draw(start, duration), opacity: stage(start, 0.018) }}
+    />
   );
 }
-function Tree({ amount, season }: { amount: number; season: number }) {
+
+function Temple({ snow }: { snow: boolean }) {
   return (
-    <g className="grow" style={{ transform: "scale(" + amount + ")" }}>
-      <ellipse rx="12" ry="3" fill={shadow} stroke="none" />
-      {season === 0 ? (
-        <path
-          fill={paper}
-          d="M0 -59L-14 -34H-8L-18 -17 0 -21 18 -17 8 -34H14Z"
-        />
-      ) : (
-        <ellipse
-          cy="-34"
-          rx="15"
-          ry="23"
-          fill={[paper, paper, "#a39b86", "#d2b39b"][season]}
-        />
-      )}
+    <g stroke={ink} strokeLinejoin="round">
       <path
-        d="M0 0V-42M0 -23L-10 -34M0 -30L8 -38"
-        fill="none"
-        strokeWidth="1.6"
+        d="M44 324H350M60 316H334M70 308H324"
+        strokeWidth="6"
+        pathLength="1"
+        strokeDasharray="1"
+        style={draw(0.36, 0.13)}
       />
-      {season % 2 === 1 &&
-        [-8, 1, 8].map((x, i) => (
-          <circle
+      {[0, 1, 2].map((i) => {
+        const t = 0.43 + i * 0.13;
+        return (
+          <g
             key={i}
-            cx={x}
-            cy={i === 1 ? -47 : -37}
-            r="2.5"
-            fill={red}
-            stroke="none"
-          />
+            transform={`translate(196 ${306 - i * 79}) scale(${1 - i * 0.09} 1)`}
+          >
+            <g style={{ transform: "scaleY(" + stage(t + 0.05, 0.08) + ")" }}>
+              <rect x="-104" y="-64" width="208" height="64" fill="#e9dcc4" />
+              {list(23).map((j) => (
+                <path key={j} d={`M${j * 9 - 99} -60v55`} opacity=".45" />
+              ))}
+              <path d="M-104 -12H104M-104 -42H104" />
+            </g>
+            {[-108, -66, -24, 24, 66, 108].map((x, j) => (
+              <Stroke
+                key={x}
+                d={`M${x} 0v-70`}
+                width={8}
+                start={t + j * 0.006}
+                duration={0.08}
+              />
+            ))}
+            <g fill="none" stroke={red}>
+              <Stroke
+                d="M-129 -57H129M-135 -66H135"
+                start={t + 0.08}
+                duration={0.08}
+                width={6}
+              />
+            </g>
+            {[-1, 1].map((dir) => (
+              <g key={dir} transform={`translate(0 -67) scale(${dir} 1)`}>
+                <g
+                  style={{
+                    transform: "scaleX(" + stage(t + 0.12, 0.115) + ")",
+                  }}
+                >
+                  <path
+                    fill={snow ? ivory : "#6d6459"}
+                    d="M0 -53Q76 -5 165 -22Q144 5 107 2H0Z"
+                  />
+                  {list(13).map((n) => (
+                    <path
+                      key={n}
+                      d={`M${n * 7} ${-51 + n * 2.64} Q${n * 9} -9 ${n * 11} -3`}
+                      stroke="#e5d8be"
+                      strokeWidth=".9"
+                    />
+                  ))}
+                  <path d="M0 1Q147 7 166 -22" strokeWidth="5" fill="none" />
+                </g>
+              </g>
+            ))}
+          </g>
+        );
+      })}
+      <Stroke d="M196 32V1" start={0.9} duration={0.075} width={4} />
+      <g style={{ opacity: stage(0.94, 0.06) }}>
+        {[8, 14, 20, 26].map((y) => (
+          <ellipse key={y} cx="196" cy={y} rx={y * 0.35} ry="2" fill={ink} />
         ))}
+      </g>
     </g>
   );
 }
+function Tree({ season, offset }: { season: number; offset: number }) {
+  const foliage = [ivory, "#e3b1a4", "#88866e", "#b66647"][season];
+  return (
+    <g fill="none" stroke={ink} strokeLinecap="round">
+      <Stroke
+        d="M64 365Q101 294 76 241Q52 189 113 132"
+        width={22}
+        start={0.035}
+        duration={0.23}
+      />
+      <Stroke
+        d="M60 365Q94 299 70 240Q54 193 109 132"
+        width={3}
+        start={0.035}
+        duration={0.23}
+      />
+      {[
+        [79, 248, 214, 131],
+        [72, 222, 14, 103],
+        [74, 186, 158, 46],
+        [94, 155, 65, 44],
+        [111, 132, 256, 80],
+      ].map(([x, y, tx, ty], i) => {
+        const start = 0.145 + i * 0.03;
+        const end = tx + offset;
+        return (
+          <g key={i}>
+            <Stroke
+              d={`M${x} ${y} Q${x} ${ty + 29} ${end} ${ty}`}
+              width={8 - i}
+              start={start}
+              duration={0.17}
+            />
+            {list(6).map((j) => {
+              const u = 0.28 + j * 0.137;
+              const a = x + (end - x) * u * u,
+                b = (1 - u) ** 2 * y + 2 * u * (1 - u) * (ty + 29) + u * u * ty;
+              const dx = (j % 2 ? 1 : -1) * (16 + 4 * j),
+                dy = -18 - ((i + j) % 3) * 9;
+              const t = start + 0.16 * u;
+              return (
+                <g key={j} transform={`translate(${a} ${b})`}>
+                  <Stroke
+                    d={`M0 0q${dx * 0.8} -4 ${dx} ${dy}`}
+                    width={2.6}
+                    start={t}
+                    duration={0.08}
+                  />
+                  <g transform={`translate(${dx} ${dy})`}>
+                    <g
+                      stroke="none"
+                      fill={foliage}
+                      style={{
+                        transform:
+                          "scale(" + stage(t + 0.08 + j * 0.013, 0.115) + ")",
+                      }}
+                    >
+                      {season === 1 ? (
+                        <>
+                          {list(5).map((k) => (
+                            <ellipse
+                              key={k}
+                              cy="-7"
+                              rx="5.2"
+                              ry="8"
+                              transform={`rotate(${72 * k})`}
+                            />
+                          ))}
+                          <circle r="3" fill={red} />
+                          <circle cx="10" cy="8" r="5" fill="#f4d4c5" />
+                        </>
+                      ) : season === 0 ? (
+                        <path d="M-9 2Q0 -10 11 1Z" />
+                      ) : (
+                        <path d="M0 0Q-26 0 -19 -22Q0 -19 0 0Q0 -32 23 -28Q24 -4 0 0Q24 -10 27 6Q11 14 0 0" />
+                      )}
+                    </g>
+                  </g>
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+const Panorama = memo(function Panorama({ day }: { day: string }) {
+  let seed = Number(day.replaceAll("-", ""));
+  const random = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const season = Math.floor((Number(day.slice(5, 7)) % 12) / 3);
+  return (
+    <>
+      <svg
+        className="distance"
+        viewBox="0 0 1200 800"
+        preserveAspectRatio="none"
+      >
+        {list(3).map((i) => (
+          <path
+            key={i}
+            fill={["#dfd8c8", "#cfc7b6", "#bdb5a4"][i]}
+            d={
+              "M-10 440 " +
+              list(14)
+                .map((j) => `L${j * 100} ${190 + i * 100 + random() * 150}`)
+                .join(" ") +
+              " V810H-10Z"
+            }
+            style={{ opacity: stage(i * 0.05, 0.25) }}
+          />
+        ))}
+        <path
+          fill={season === 0 ? ivory : "#e8e1d1"}
+          d="M0 545Q300 654 635 531T1200 532V810H0Z"
+        />
+        {list(20).map((i) => (
+          <path
+            key={i}
+            d={`M${random() * 1200} ${600 + random() * 200}h${30 + random() * 180}`}
+            stroke="#b5ab97"
+            opacity=".65"
+          />
+        ))}
+      </svg>
+      <svg className="temple" viewBox="0 0 390 355" fill="none">
+        <circle
+          cx={100 + random() * 140}
+          cy="78"
+          r="47"
+          fill={red}
+          style={{ opacity: stage(0.1, 0.35) }}
+        />
+        <g transform={`translate(${random() * 27 - 14} 16)`}>
+          <Temple snow={season === 0} />
+        </g>
+      </svg>
+      <svg className="boughs" viewBox="0 0 300 380">
+        <Tree season={season} offset={random() * 30 - 15} />
+      </svg>
+      <svg
+        className="meadow"
+        viewBox="0 0 1200 130"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke={season === 0 ? "#aca596" : "#766d59"}
+      >
+        {list(60).map((i) => (
+          <g key={i} transform={`translate(${i * 21} 132)`}>
+            <Stroke
+              d={`M0 0q-3 -32 -20 -${40 + random() * 70}M0 0q4 -40 23 -${40 + random() * 80}M0 0l-3 -${random() * 120}`}
+              width={2 + random() * 3}
+              start={random() * 0.14}
+              duration={0.2}
+            />
+          </g>
+        ))}
+      </svg>
+      {list(22).map((i) => (
+        <i
+          key={i}
+          className="petal"
+          style={{
+            left: random() * 98 + "%",
+            top: random() * 55 + "%",
+            background: [ivory, red, "#78775d", red][season],
+            animationDelay: -random() * 10 + "s",
+            opacity: stage(0.72 + random() * 0.22, 0.06),
+          }}
+        />
+      ))}
+    </>
+  );
+});
+
 export function Landscape({
   day,
   values,
@@ -125,158 +296,37 @@ export function Landscape({
   kind: number;
   today: string;
 }) {
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const sync = () =>
-      document.documentElement.style.setProperty(
-        "--keyboard-offset",
-        viewport.offsetTop + "px",
-      );
-    sync();
-    viewport.addEventListener("scroll", sync);
-    viewport.addEventListener("resize", sync);
-    return () => {
-      viewport.removeEventListener("scroll", sync);
-      viewport.removeEventListener("resize", sync);
-    };
-  }, []);
-  const { season, ridge, houses, trees } = useMemo(() => layout(day), [day]);
-  const done = completed(kind, day, values, today);
   const fields = catalog[kind].fields;
   const ratio =
     fields.reduce(
       (sum, f) => sum + letters(values[f.id] ?? "").length / f.limit,
       0,
     ) / fields.length;
-  const progress = done ? 1 : 0.94 * Math.sqrt(ratio);
-  const stage = (start: number, length: number) =>
-    clamp((progress - start) / length);
-  const previous = useRef(done);
-  const [celebrate, set] = useState(false);
-  useEffect(() => {
-    set(done && !previous.current);
-    previous.current = done;
-  }, [done]);
-  const winter = season === 0;
-  function tree(i: number) {
-    const { x, y, size } = trees[i];
-    return (
-      <g key={i} transform={`translate(${x} ${y}) scale(${size})`}>
-        <Tree season={season} amount={stage(0.06 + i * 0.065, 0.25)} />
-      </g>
-    );
-  }
+  const target = completed(kind, day, values, today)
+    ? 1
+    : 0.94 * Math.sqrt(ratio);
+  const scene = useRef<HTMLDivElement>(null);
+  const current = useRef(target);
+  useLayoutEffect(() => {
+    const node = scene.current!;
+    const from = current.current;
+    const start = performance.now();
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0
+      : Math.abs(target - from) * 1450;
+    let frame = 0;
+    function paint(time: number) {
+      const fraction = duration ? Math.min(1, (time - start) / duration) : 1;
+      current.current = from + (target - from) * fraction;
+      node.style.setProperty("--growth", String(current.current));
+      if (fraction < 1) frame = requestAnimationFrame(paint);
+    }
+    paint(start);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   return (
-    <aside className={"landscape " + (celebrate ? "celebrate" : "")}>
-      <svg
-        viewBox="0 0 450 190"
-        role="img"
-        aria-label={
-          "冬春夏秋"[season] + "の風景・" + (done ? "完成" : "制作中")
-        }
-        fill="none"
-        stroke={ink}
-        strokeWidth="1.15"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      >
-        <path d="M12 111H438M57 122H390" strokeDasharray="2 5" opacity=".35" />
-        <g
-          className="grow"
-          style={{
-            transformOrigin: "225px 110px",
-            transform: "scaleY(" + (0.1 + 0.9 * stage(0, 0.24)) + ")",
-          }}
-        >
-          <path
-            d={
-              "M48 110 " +
-              ridge.map(([x, y]) => x + "," + y).join(" ") +
-              " 395 110Z"
-            }
-            fill={shadow}
-          />
-          <path d="M32 110L224 169 418 110V119L224 179 32 119Z" fill={shadow} />
-          <path
-            d="M32 110L224 52 418 110 224 169Z"
-            fill={winter ? "#fffdf6" : "#eee4ce"}
-          />
-          <path d="M224 169V179M224 174L416 115M33 115L224 174" />
-        </g>
-        <g opacity={stage(0, 0.09)}>
-          <circle
-            className="grow sun"
-            cx="307"
-            cy="33"
-            r="16"
-            fill={red}
-            stroke="none"
-            style={{ transform: "translateY(" + (1 - progress) * 45 + "px)" }}
-          />
-          {[0, 1, 2, 3, 4, 5].map(tree)}
-          <path
-            className="grow"
-            pathLength="1"
-            strokeDasharray="1"
-            style={{ strokeDashoffset: 1 - stage(0.08, 0.64) }}
-            strokeWidth="8"
-            stroke={shadow}
-            d="M229 161L194 149 258 130 150 98M258 130L314 111M258 130L218 98"
-          />
-          {houses.map(({ x, size }, i) => (
-            <g
-              key={i}
-              transform={`translate(${x} ${[109, 95, 111][i]}) scale(${size})`}
-            >
-              <Cottage
-                winter={winter}
-                amount={stage([0.31, 0.14, 0.5][i], 0.36)}
-              />
-            </g>
-          ))}
-          {[6, 7, 8, 9].map(tree)}
-          {Array.from({ length: 12 }, (_, i) => (
-            <g
-              key={i}
-              transform={`translate(${132 + i * 16} ${122 + Math.sin(i * 0.77) * 7})`}
-            >
-              <g
-                className="grow"
-                style={{
-                  transform: "scale(" + stage(0.48 + i * 0.032, 0.16) + ")",
-                }}
-              >
-                <path d="M0 0L-3 -4M0 0V-7L3 -10" />
-                <circle
-                  cy="-8"
-                  r="2"
-                  stroke="none"
-                  fill={winter ? paper : red}
-                />
-              </g>
-            </g>
-          ))}
-        </g>
-        {done && (
-          <g className="finale">
-            <path
-              d="M104 34q6 -3 10 4q2 -8 10 -8M129 22q6 -2 9 4q3 -7 9 -7M350 42q5 -3 9 2q3 -6 9 -6"
-              strokeWidth="2"
-            />
-            {Array.from({ length: 15 }, (_, i) => (
-              <circle
-                key={i}
-                cx={64 + i * 23}
-                cy={17 + ((i * 37) % 57)}
-                r={winter ? 2.5 : 1.4}
-                fill={winter ? paper : red}
-                strokeWidth=".4"
-              />
-            ))}
-          </g>
-        )}
-      </svg>
-    </aside>
+    <div className="landscape" ref={scene} aria-hidden="true">
+      <Panorama day={day} />
+    </div>
   );
 }

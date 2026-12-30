@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useLayoutEffect } from "react";
 import { completed, letters } from "./model";
 import { Landscape } from "./Landscape";
 import { useEffect, useState } from "react";
@@ -69,15 +69,60 @@ function Cover({ kind: k }: { kind: number }) {
 }
 function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
   const color = catalog[kind].color;
-  const [fraction, move] = useState(0);
-  useEffect(() => {
-    const scroll = () => move(Math.min(1, Math.max(0, window.scrollY / 260)));
-    window.addEventListener("scroll", scroll, { passive: true });
-    return () => window.removeEventListener("scroll", scroll);
+  const drawing = useRef<SVGSVGElement>(null);
+  // Purchase is the only timed movement. Ordinary scrolling never queues animations.
+  useLayoutEffect(() => {
+    if (!busy) return;
+    const svg = drawing.current!;
+    const animations = Array.from(
+      svg.querySelectorAll<SVGGElement>(".layer"),
+    ).map((layer) =>
+      layer.animate(
+        [
+          { transform: getComputedStyle(layer).transform },
+          { transform: "translateY(" + layer.dataset.start + "px)" },
+        ],
+        { duration: 650, easing: "ease-in-out", fill: "forwards" },
+      ),
+    );
+    return () => animations.forEach((a) => a.cancel());
+  }, [busy]);
+  useLayoutEffect(() => {
+    const svg = drawing.current!;
+    const layers = Array.from(svg.querySelectorAll<SVGGElement>(".layer"));
+    const labels = svg.querySelectorAll(".label");
+    function place() {
+      const root = document.documentElement;
+      const range = root.scrollHeight - root.clientHeight;
+      const fraction =
+        range > 0 ? Math.min(1, Math.max(0, window.scrollY / range)) : 0;
+      layers.forEach((layer, i) => {
+        const start = Number(layer.dataset.start);
+        const end = Number(layer.dataset.end);
+        layer.setAttribute(
+          "transform",
+          "translate(0 " + (start + (end - start) * fraction) + ")",
+        );
+        labels[i].setAttribute("opacity", String(fraction));
+      });
+    }
+    const observer = new ResizeObserver(place);
+    observer.observe(document.body);
+    place();
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+    };
   }, []);
-  const progress = busy ? 0 : fraction;
   return (
-    <svg className={"diagram " + (busy ? "busy" : "")} viewBox="0 0 360 286">
+    <svg
+      ref={drawing}
+      className={busy ? "diagram busy" : "diagram"}
+      viewBox="0 0 360 286"
+    >
       {["裏表紙", "しおり", "紙面", "製本部分", "表紙"].map((name, i) => {
         const closed = [116, 113, 111, 103, 101][i];
         const left = i === 0 || i === 3;
@@ -86,12 +131,8 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
           <g key={name}>
             <g
               className="layer"
-              style={{
-                transform:
-                  "translateY(" +
-                  (closed + progress * ([166, 128, 80, 45, 0][i] - closed)) +
-                  "px)",
-              }}
+              data-start={closed}
+              data-end={[166, 128, 80, 45, 0][i]}
             >
               <g
                 transform="matrix(.92 -.34 .68 .42 74 51)"
@@ -131,10 +172,7 @@ function Diagram({ kind, busy }: { kind: number; busy: boolean }) {
                 )}
               </g>
             </g>
-            <g
-              className="label"
-              opacity={Math.max(0, (progress - 0.62) * 2.64)}
-            >
+            <g className="label">
               <path
                 d={left ? `M10 ${y}h64l42 -13` : `M350 ${y}h-62l-55 12`}
                 stroke="currentColor"
@@ -500,13 +538,14 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
               <ArrowLeft size={16} /> 標本室へ
             </button>
             <div className="detail">
-              <div>
-                <div className="track">
-                  <div>
-                    <Diagram kind={kind} busy={busy} />
-                    <center>↓　スクロールで装丁を見る</center>
-                  </div>
+              <div className="track">
+                <div>
+                  <Diagram kind={kind} busy={busy} />
+                  <center>↓　スクロールで装丁を見る</center>
                 </div>
+              </div>
+              <div>
+                {" "}
                 <small>
                   {number(kind)}　/　{item.binding}
                 </small>
@@ -534,8 +573,6 @@ function App({ store }: { store: Awaited<ReturnType<typeof connect>> }) {
                 >
                   {busy ? "製本中…" : "無料で入手する"}
                 </button>
-              </div>
-              <div>
                 <h3>紙面見本</h3>
                 <Paper day={today} book={acquire(kind)} />
               </div>
